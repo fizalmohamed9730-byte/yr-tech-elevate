@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Toaster } from "@/components/ui/sonner";
 import { COMPANY } from "@/lib/company";
-import { ADSENSE_CLIENT } from "@/lib/ads";
+import { ADSENSE_CLIENT, isAdBlockedPath } from "@/lib/ads";
 
 function NotFoundComponent() {
   return (
@@ -119,7 +120,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: "https://yrnovatech.in/og-image.png" },
     ],
     links: [
-      { rel: "canonical", href: "https://yrnovatech.in" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/__fallback/yr-tech-logo.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon-180.png" },
@@ -157,12 +157,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           publisher: { "@type": "Organization", name: "YR NOVATECH" },
         }),
       },
-      // AdSense loader -- enabled now that real ad slots exist in src/lib/ads.ts.
-      {
-        async: true,
-        src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`,
-        crossOrigin: "anonymous",
-      },
     ],
   }),
   shellComponent: RootShell,
@@ -192,6 +186,28 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { pathname, hash } = useRouterState({
+    select: (state) => state.location,
+  });
+
+  useEffect(() => {
+    if (!isAdBlockedPath(pathname, hash)) return;
+
+    const removeAds = (root: ParentNode) => {
+      root.querySelectorAll("ins.adsbygoogle, .google-auto-placed").forEach((node) => node.remove());
+    };
+
+    removeAds(document);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => {
+          if (node instanceof Element) removeAds(node);
+        });
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname, hash]);
 
   // Development-only egress diagnostics. The `import.meta.env.DEV` check is
   // statically evaluated at build time, so this whole block is dead-code

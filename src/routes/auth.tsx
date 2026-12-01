@@ -25,7 +25,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 const signInSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: z.string().trim().toLowerCase().email().max(255),
   password: z.string().min(6).max(128),
 });
 
@@ -74,7 +74,7 @@ const COUNTRIES = [
 
 const signUpSchema = z.object({
   fullName: z.string().trim().min(2, "Full name required").max(100),
-  email: z.string().trim().email("Invalid email").max(255),
+  email: z.string().trim().toLowerCase().email("Invalid email").max(255),
   phone: z
     .string()
     .trim()
@@ -111,6 +111,22 @@ function isNetworkError(err: any): boolean {
     msg.includes("timed out") ||
     err?.code === "NETWORK_ERROR"
   );
+}
+
+function signInErrorMessage(error: any): string {
+  if (isNetworkError(error)) {
+    return "Unable to reach the server. Check your internet connection and try again.";
+  }
+
+  const code = String(error?.code ?? "").toLowerCase();
+  if (["invalid_credentials", "invalid_grant", "user_not_found"].includes(code)) {
+    return "Invalid email or password.";
+  }
+  if (Number(error?.status) >= 500 || Number(error?.status) === 429) {
+    return "The sign-in service is temporarily unavailable. Please try again shortly.";
+  }
+
+  return "Sign-in could not be completed. Please try again.";
 }
 
 function AuthPage() {
@@ -371,12 +387,8 @@ function AuthPage() {
       if (error) {
         setLoading(false);
         navigating.current = false;
-        console.error("[auth] signIn error:", error);
-        return toast.error(
-          isNetworkError(error)
-            ? "Unable to reach the server. Check your internet connection and try again."
-            : error.message || "Invalid email or password.",
-        );
+        console.error("[auth] signIn error:", { code: error.code, status: error.status });
+        return toast.error(signInErrorMessage(error));
       }
 
       if (!data?.user) {
@@ -395,14 +407,10 @@ function AuthPage() {
     } catch (err: any) {
       setLoading(false);
       navigating.current = false;
-      console.error("[auth] signIn exception:", err);
-      if (err?.message === "timeout") {
-        toast.error("Unable to connect to server. Check your internet connection.");
-      } else if (isNetworkError(err)) {
-        toast.error("Unable to reach the server. Check your internet connection and try again.");
-      } else {
-        toast.error("Invalid email or password.");
-      }
+      console.error("[auth] signIn exception:", { name: err?.name, code: err?.code });
+      toast.error(err?.message === "timeout"
+        ? "Unable to connect to server. Check your internet connection."
+        : signInErrorMessage(err));
     }
   }
 

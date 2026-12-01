@@ -137,6 +137,22 @@ function LazyAvatar({
   );
 }
 
+function SubmissionEvidence({ path }: { path?: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!path) return;
+    supabase.storage.from("submissions").createSignedUrl(path, 300).then(({ data, error }) => {
+      if (!cancelled && !error) setUrl(data.signedUrl);
+    });
+    return () => { cancelled = true; };
+  }, [path]);
+
+  if (!path || !url) return null;
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-500 underline text-xs inline-flex items-center gap-1 mt-2"><Upload className="h-3 w-3" />Evidence file</a>;
+}
+
 
 function AdminPage() {
   const navigate = useNavigate();
@@ -266,7 +282,7 @@ function AdminPage() {
       const [pRes, rawInternsRes, rawSubsRes, projRes, rawPsRes, dRes, enqRes, annRes, rawFbRes, discRes] = await Promise.all([
         safeQuery("profiles", supabase.from("profiles").select("id, user_id, full_name, email, phone, college, department, year, github_url, linkedin_url, created_at").order("created_at", { ascending: false })),
         safeQuery("internships", supabase.from("internships").select("id, student_id, domain_id, status, duration, started_at, internship_code, offer_letter_code, certificate_code, certificate_issued_at, certificate_released_by, certificate_released_at, progress_percent, completed_at, created_at, domain:domains(name,slug)").order("created_at", { ascending: false })),
-        safeQuery("submissions", db.from("submissions").select("id, internship_id, task_no, status, project_url, github_url, drive_url, notes, feedback, submitted_at, reviewed_at").order("submitted_at", { ascending: false })),
+        safeQuery("submissions", db.from("submissions").select("id, internship_id, task_no, status, project_url, github_url, drive_url, evidence_path, notes, feedback, submitted_at, reviewed_at").order("submitted_at", { ascending: false })),
         safeQuery("projects", db.from("projects").select("id, title, description, file_url, difficulty, deadline, created_at, active, project_domains(domain_id, domain:domains(name))").order("created_at", { ascending: false })),
         safeQuery("project_submissions", db.from("project_submissions").select("id, project_id, student_id, github_url, notes, status, feedback, submitted_at, reviewed_at, project:projects(title)").order("submitted_at", { ascending: false })),
         safeQuery("domains", supabase.from("domains").select("id, name, slug, active").eq("active", true)),
@@ -1224,6 +1240,7 @@ function AdminPage() {
             {s.task_no !== 1 && s.project_url && <a href={s.project_url} target="_blank" rel="noopener noreferrer" className="text-blue-500 underline inline-flex items-center gap-1"><ExternalLink className="h-3 w-3"/>Project</a>}
             {s.drive_url && <a href={s.drive_url} target="_blank" rel="noopener noreferrer" className="text-blue-500 underline inline-flex items-center gap-1"><FolderOpen className="h-3 w-3"/>Drive</a>}
           </div>
+            <SubmissionEvidence path={s.evidence_path} />
           {s.notes && <p className="text-xs mt-2 text-(--admin-text-muted)">{s.notes}</p>}
           {s.feedback && <p className="text-xs mt-2 p-2 bg-(--admin-feedback-bg) rounded-lg text-(--admin-feedback-text)"><b className="text-(--admin-text-secondary)">Feedback:</b> {s.feedback}</p>}
         </div>

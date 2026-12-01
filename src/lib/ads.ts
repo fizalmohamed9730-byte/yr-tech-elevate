@@ -35,13 +35,15 @@ export const AD_BLOCKED_PREFIXES = [
   "/login",
   "/register",
   "/auth",
+  "/apply",
   "/internships",
   "/profile",
   "/certificate",
 ] as const;
 
-export function isAdBlockedPath(pathname: string): boolean {
+export function isAdBlockedPath(pathname: string, hash = ""): boolean {
   const path = pathname.split("?")[0].split("#")[0];
+  if (path === "/internship" && /^#verify(?:-|$)/.test(hash)) return true;
   if (path === "/") return false;
   return AD_BLOCKED_PREFIXES.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),

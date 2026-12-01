@@ -24,12 +24,45 @@ export function AdSlot({ slot, className = "" }: AdSlotProps) {
   useEffect(() => {
     if (!enabled || pushed.current) return;
     pushed.current = true;
+
+    const pushAd = () => {
+      try {
+        const w = window as unknown as { adsbygoogle?: unknown[] };
+        w.adsbygoogle = w.adsbygoogle || [];
+        w.adsbygoogle.push({});
+      } catch {
+        // AdSense may reject a unit when inventory is unavailable.
+      }
+    };
+
     try {
-      const w = window as unknown as { adsbygoogle?: unknown[] };
-      w.adsbygoogle = w.adsbygoogle || [];
-      w.adsbygoogle.push({});
+      const currentScript = document.querySelector<HTMLScriptElement>(
+        `script[data-adsense-client="${ADSENSE_CLIENT}"]`,
+      );
+      if (currentScript?.dataset.loaded === "true") {
+        pushAd();
+        return;
+      }
+
+      const script = currentScript ?? document.createElement("script");
+      if (!currentScript) {
+        script.async = true;
+        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+        script.crossOrigin = "anonymous";
+        script.dataset.adsenseClient = ADSENSE_CLIENT;
+        script.addEventListener("load", () => {
+          script.dataset.loaded = "true";
+          pushAd();
+        }, { once: true });
+        document.head.appendChild(script);
+      } else {
+        script.addEventListener("load", () => {
+          script.dataset.loaded = "true";
+          pushAd();
+        }, { once: true });
+      }
     } catch {
-      /* ad script not loaded yet; it will pick the unit up on next load */
+      // Keep the content usable if the ad loader is unavailable.
     }
   }, [enabled]);
 

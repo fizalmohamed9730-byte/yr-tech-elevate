@@ -202,9 +202,9 @@ export function Dashboard() {
 
       // Submissions and Announcements queries
       if (internshipData?.id) {
-        const { data: s, error: sErr } = await supabase
+        const { data: s, error: sErr } = await (supabase as any)
           .from("submissions")
-          .select("id, task_no, status, project_url, github_url, drive_url, notes, feedback, submitted_at, reviewed_at")
+          .select("id, task_no, status, project_url, github_url, drive_url, evidence_path, notes, feedback, submitted_at, reviewed_at")
           .eq("internship_id", internshipData.id)
           .order("task_no");
 
@@ -1489,6 +1489,19 @@ function TaskCard({
 }) {
   const status = submission?.status as string | undefined;
   const canSubmit = unlocked && (!submission || status === "rejected" || status === "resubmit");
+  const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setEvidenceUrl(null);
+    if (submission?.evidence_path) {
+      supabase.storage.from("submissions").createSignedUrl(submission.evidence_path, 300)
+        .then(({ data, error }) => {
+          if (!cancelled && !error) setEvidenceUrl(data.signedUrl);
+        });
+    }
+    return () => { cancelled = true; };
+  }, [submission?.evidence_path]);
 
   return (
     <div className={`p-4 md:p-5 rounded-xl border transition-all ${
@@ -1608,6 +1621,11 @@ function TaskCard({
                   <FolderOpen className="h-3 w-3" /> Drive Assets
                 </a>
               )}
+              {evidenceUrl && (
+                <a href={evidenceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                  <Upload className="h-3 w-3" /> Evidence File
+                </a>
+              )}
             </div>
           )}
         </div>
@@ -1649,6 +1667,7 @@ function TaskSubmissionModal({
   onSuccess: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const isSubmittingRef = useRef(false);
 
   function normalizeUrl(url: string): string {
@@ -1681,6 +1700,14 @@ function TaskSubmissionModal({
     const projectUrl = rawProject.trim() ? normalizeUrl(rawProject) : null;
     const driveUrl = rawDrive.trim() ? normalizeUrl(rawDrive) : null;
     const notes = rawNotes.trim() || null;
+    const acceptedEvidenceTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+    if (evidenceFile && !acceptedEvidenceTypes.includes(evidenceFile.type)) {
+      return toast.error("Evidence must be a JPG, PNG, WebP image, or PDF.");
+    }
+    if (evidenceFile && evidenceFile.size > 10 * 1024 * 1024) {
+      return toast.error("Evidence files must be 10 MB or smaller.");
+    }
 
     // Client-side format validation
     if (task.requires.linkedin && (!projectUrl || !isValidHttpUrl(projectUrl))) {
@@ -1701,6 +1728,27 @@ function TaskSubmissionModal({
 
     try {
       const now = new Date().toISOString();
+      let evidencePath = submission?.evidence_path ?? null;
+
+      if (evidenceFile) {
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError || !userData.user) {
+          toast.error("Your session could not be verified. Sign in again and retry.");
+          return;
+        }
+
+        const safeFileName = evidenceFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        evidencePath = `${userData.user.id}/${internshipId}/${task.no}/${crypto.randomUUID()}-${safeFileName}`;
+        const { error: uploadError } = await supabase.storage.from("submissions").upload(evidencePath, evidenceFile, {
+          contentType: evidenceFile.type,
+          upsert: false,
+        });
+        if (uploadError) {
+          console.error("[submission] evidence upload error:", uploadError.code, uploadError.message);
+          toast.error("Evidence upload failed. Your existing submission was not changed.");
+          return;
+        }
+      }
 
       if (submission?.id) {
         // RESUBMISSION / UPDATE:
@@ -1712,11 +1760,12 @@ function TaskSubmissionModal({
           project_url: projectUrl,
           drive_url: driveUrl,
           notes,
+          evidence_path: evidencePath,
           status: "pending_review",
           submitted_at: now,
         };
 
-        const { data, error } = await supabase
+        const { data, error } = await (supabase as any)
           .from("submissions")
           .update(updatePayload)
           .eq("id", submission.id)
@@ -1739,10 +1788,11 @@ function TaskSubmissionModal({
             project_url: projectUrl,
             drive_url: driveUrl,
             notes,
+            evidence_path: evidencePath,
             status: "pending_review",
             submitted_at: now,
           };
-          const { data: upsertData, error: upsertErr } = await supabase
+          const { data: upsertData, error: upsertErr } = await (supabase as any)
             .from("submissions")
             .upsert(fallbackPayload, { onConflict: "internship_id,task_no" })
             .select("id, status, task_no, submitted_at")
@@ -1770,11 +1820,12 @@ function TaskSubmissionModal({
           project_url: projectUrl,
           drive_url: driveUrl,
           notes,
+          evidence_path: evidencePath,
           status: "pending_review",
           submitted_at: now,
         };
 
-        const { data, error } = await supabase
+        const { data, error } = await (supabase as any)
           .from("submissions")
           .upsert(insertPayload, { onConflict: "internship_id,task_no" })
           .select("id, status, task_no, submitted_at")
@@ -1903,6 +1954,19 @@ function TaskSubmissionModal({
               disabled={busy}
               className="text-xs"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="task-evidence" className="text-xs font-semibold">Evidence File (Optional)</Label>
+            <Input
+              id="task-evidence"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              disabled={busy}
+              onChange={(event) => setEvidenceFile(event.target.files?.[0] ?? null)}
+              className="text-xs"
+            />
+            <p className="text-[11px] text-muted-foreground">JPG, PNG, WebP, or PDF; maximum 10 MB. Leave empty to keep the current file.</p>
           </div>
 
           <div className="flex gap-2.5 pt-2">

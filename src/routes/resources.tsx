@@ -62,6 +62,7 @@ function Resources() {
           eyebrow="Knowledge Hub"
           title="Technology Resources"
           description={`Engineering knowledge and technical guides from the ${COMPANY.name} team. Practical explanations of the technologies, architectures, and practices we use to build software.`}
+          asH1
         />
 
         <div className="max-w-3xl mx-auto text-center mb-12">
