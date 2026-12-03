@@ -9,19 +9,37 @@ ALTER TABLE public.submissions ADD CONSTRAINT submissions_task_no_check CHECK (t
 -- 2. Add unique index to prevent duplicate submissions at DB level
 --    (UNIQUE(internship_id, task_no) already exists, but ensure it's enforced)
 --    This is already in the schema. Verify it exists:
+--
+--    RECOVERY NOTE (2026-12-03):
+--    The original version of this migration ended with:
+--        DELETE FROM public.submissions
+--        WHERE id NOT IN (SELECT MIN(id) ... GROUP BY internship_id, task_no);
+--    That statement is invalid on PostgreSQL (there is no min(uuid) aggregate),
+--    so it raised "function min(uuid) does not exist" and aborted the migration
+--    run. It also would have permanently deleted real submission history.
+--    We never delete submission rows. Instead we detect duplicates and let the
+--    operator resolve them explicitly after taking a backup.
 DO $$
+DECLARE
+  v_dupes integer;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'submissions_internship_id_task_no_key'
   ) THEN
-    ALTER TABLE public.submissions ADD UNIQUE (internship_id, task_no);
+    -- Only add the constraint when the table is actually free of duplicates.
+    -- If duplicates exist we record a warning instead of deleting data.
+    SELECT count(*) INTO v_dupes
+    FROM (
+      SELECT internship_id, task_no
+      FROM public.submissions
+      GROUP BY internship_id, task_no
+      HAVING count(*) > 1
+    ) d;
+
+    IF v_dupes = 0 THEN
+      ALTER TABLE public.submissions ADD UNIQUE (internship_id, task_no);
+    ELSE
+      RAISE WARNING 'Skipped UNIQUE(internship_id, task_no): % duplicate group(s) need manual review. No rows were deleted.', v_dupes;
+    END IF;
   END IF;
 END $$;
-
--- 3. Clean up any existing duplicate submissions (keep the one with earliest submitted_at)
-DELETE FROM public.submissions
-WHERE id NOT IN (
-  SELECT MIN(id)
-  FROM public.submissions
-  GROUP BY internship_id, task_no
-);
