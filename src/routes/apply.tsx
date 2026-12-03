@@ -66,7 +66,7 @@ const COUNTRIES = [
 
 const applySchema = z.object({
   fullName: z.string().trim().min(2, "Full name required").max(100),
-  email: z.string().trim().email("Invalid email").max(255),
+  email: z.string().trim().toLowerCase().email("Invalid email").max(255),
   phone: z
     .string()
     .trim()
@@ -261,10 +261,17 @@ function ApplyPage() {
       ) {
         return toast.error("An account with this email already exists. Try signing in instead.");
       }
+      const isDbTriggerError =
+        msg.includes("database error saving new user") ||
+        signUpError.code === "23514" ||
+        signUpError.code === "42703" ||
+        signUpError.code === "42P01";
       return toast.error(
         isNet
           ? "Unable to reach the server. Check your internet connection and try again."
-          : signUpError.message,
+          : isDbTriggerError
+            ? "Registration is temporarily unavailable. Please try again in a moment or contact support."
+            : signUpError.message,
       );
     }
 

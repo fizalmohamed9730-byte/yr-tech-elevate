@@ -119,6 +119,12 @@ function signInErrorMessage(error: any): string {
   }
 
   const code = String(error?.code ?? "").toLowerCase();
+  if (code === "email_not_confirmed") {
+    return "Your email address has not been confirmed yet. Check your inbox or resend the confirmation email.";
+  }
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") {
+    return "Too many attempts. Please wait a minute and try again.";
+  }
   if (["invalid_credentials", "invalid_grant", "user_not_found"].includes(code)) {
     return "Invalid email or password.";
   }
@@ -324,7 +330,7 @@ function AuthPage() {
       const { error } = await supabase.auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: "https://yrnovatech.in/auth" },
+        options: { emailRedirectTo: `${window.location.origin}/auth` },
       });
       if (error) {
         toast.error(error.message);
@@ -340,11 +346,12 @@ function AuthPage() {
   }
 
   async function handleForgotPassword() {
-    const email = (document.getElementById("si-email") as HTMLInputElement)?.value;
+    const rawEmail = (document.getElementById("si-email") as HTMLInputElement)?.value;
+    const email = rawEmail?.trim().toLowerCase();
     if (!email) return toast.error("Enter your email first.");
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: "https://yrnovatech.in/auth",
+        redirectTo: `${window.location.origin}/auth`,
       });
       if (error) return toast.error(error.message);
       toast.success("Password reset link sent to your email.");

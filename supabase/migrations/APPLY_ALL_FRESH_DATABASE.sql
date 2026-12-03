@@ -250,7 +250,10 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS internship_id uuid,
   ADD COLUMN IF NOT EXISTS duration text,
   ADD COLUMN IF NOT EXISTS selected_domain text,
-  ADD COLUMN IF NOT EXISTS role public.app_role NOT NULL DEFAULT 'intern';
+  ADD COLUMN IF NOT EXISTS role public.app_role NOT NULL DEFAULT 'intern',
+  ADD COLUMN IF NOT EXISTS country text,
+  ADD COLUMN IF NOT EXISTS discovery_source text,
+  ADD COLUMN IF NOT EXISTS discovery_other text;
 
 UPDATE public.profiles SET user_id = id WHERE user_id IS NULL;
 

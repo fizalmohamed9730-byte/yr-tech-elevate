@@ -1,5 +1,22 @@
 export type DomainSlug = "full-stack" | "ui-ux" | "python" | "cpp" | "artificial-intelligence" | "cyber-security";
 
+/**
+ * Task numbers accepted by the database constraint on public.submissions.task_no.
+ * Keep this in sync with supabase/migrations/20261203000000_fix_submissions_task_no_constraint.sql
+ * and with the longest task list below (1..10).
+ */
+export const MIN_TASK_NO = 1;
+export const MAX_TASK_NO = 10;
+
+export function isValidTaskNo(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_TASK_NO &&
+    value <= MAX_TASK_NO
+  );
+}
+
 export interface TaskDef {
   no: number;
   title: string;

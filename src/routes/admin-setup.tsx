@@ -22,7 +22,7 @@ export const Route = createFileRoute("/admin-setup")({
 
 const schema = z.object({
   fullName: z.string().trim().min(2, "Name required").max(100),
-  email: z.string().trim().email("Invalid email").max(255),
+  email: z.string().trim().toLowerCase().email("Invalid email").max(255),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
 });
 
@@ -50,6 +50,7 @@ function AdminSetup() {
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth`,
         data: { full_name: parsed.data.fullName, role: "intern" },
       },
     });

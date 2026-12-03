@@ -20,7 +20,7 @@ import {
   BookOpen, Download, LayoutDashboard, Filter, RefreshCw, Info, Lock,
   ChevronDown, Send, CheckCheck, HelpCircle, Layers, CheckSquare
 } from "lucide-react";
-import { getTasksForSlug, type TaskDef } from "@/lib/tasks";
+import { getTasksForSlug, isValidTaskNo, type TaskDef } from "@/lib/tasks";
 import { downloadCertificate, downloadOfferLetterAnywhere, downloadIdCard, viewOfferLetterFromStorage } from "@/lib/pdf";
 import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
@@ -1686,9 +1686,24 @@ function TaskSubmissionModal({
     }
   }
 
+  function submissionErrorText(error: unknown): string {
+    const err = error as { code?: string; message?: string } | null;
+    const message = String(err?.message ?? "");
+    if (err?.code === "23514" && /task_no/i.test(message)) {
+      return "This task number is not enabled in the database yet. Please contact support.";
+    }
+    return message;
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isSubmittingRef.current || busy) return;
+
+    // Reject invalid task numbers before touching storage or the database.
+    // The same 1..10 range is enforced by submissions_task_no_check in Postgres.
+    if (!isValidTaskNo(task.no)) {
+      return toast.error("This task number is invalid. Refresh the page and try again.");
+    }
 
     const fd = new FormData(e.currentTarget);
     const rawGithub = (fd.get("github") as string) || "";
@@ -1744,7 +1759,7 @@ function TaskSubmissionModal({
           upsert: false,
         });
         if (uploadError) {
-          console.error("[submission] evidence upload error:", uploadError.code, uploadError.message);
+          console.error("[submission] evidence upload error:", uploadError.message);
           toast.error("Evidence upload failed. Your existing submission was not changed.");
           return;
         }
@@ -1774,7 +1789,7 @@ function TaskSubmissionModal({
 
         if (error) {
           console.error("[submission] update error:", error.code, error.message);
-          toast.error("Submission update failed: " + error.message);
+          toast.error("Submission update failed: " + submissionErrorText(error));
           return;
         }
 
@@ -1800,7 +1815,7 @@ function TaskSubmissionModal({
 
           if (upsertErr) {
             console.error("[submission] upsert fallback error:", upsertErr.code, upsertErr.message);
-            toast.error("Failed to save submission: " + upsertErr.message);
+            toast.error("Failed to save submission: " + submissionErrorText(upsertErr));
             return;
           }
           if (!upsertData) {
@@ -1833,7 +1848,7 @@ function TaskSubmissionModal({
 
         if (error) {
           console.error("[submission] insert error:", error.code, error.message);
-          toast.error("Submission failed: " + error.message);
+          toast.error("Submission failed: " + submissionErrorText(error));
           return;
         }
 
