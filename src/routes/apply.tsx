@@ -76,8 +76,16 @@ const applySchema = z.object({
   year: z.string().trim().min(1, "Year required"),
   domainId: z.string().uuid("Select a domain"),
   duration: z.string().min(1, "Select duration"),
-  country: z.string().min(1, "Please select your country."),
-  discoverySource: z.string().min(1, "Please tell us how you heard about YR NOVATECH."),
+  country: z
+    .string()
+    .trim()
+    .min(1, "Please select your country.")
+    .refine((v) => COUNTRIES.includes(v), "Please select a country from the list."),
+  discoverySource: z
+    .string()
+    .trim()
+    .min(1, "Please tell us how you heard about YR NOVATECH.")
+    .refine((v) => DISCOVERY_SOURCES.includes(v), "Please select an option from the list."),
   discoveryOther: z.string().optional(),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
   confirmPassword: z.string(),
@@ -308,6 +316,10 @@ function ApplyPage() {
           year: parsed.data.year,
           avatar_url: photoData,
           must_change_password: false,
+          country: parsed.data.country,
+          discovery_source: parsed.data.discoverySource,
+          discovery_other:
+            parsed.data.discoverySource === "Other" ? (parsed.data.discoveryOther ?? "").trim() : "",
         })
         .maybeSingle();
 

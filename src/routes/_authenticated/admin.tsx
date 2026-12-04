@@ -43,6 +43,36 @@ type Section = "dashboard" | "interns" | "applications" | "tasks" | "submissions
 type SectionKey = "profiles" | "internships" | "submissions" | "projects" | "projectSubmissions" | "domains" | "enquiries" | "announcements" | "feedback" | "discovery";
 type SectionError = { error: string | null; ts: number };
 
+// Country / discovery values are free-text in older records. Group them
+// case-insensitively and whitespace-insensitively so one country or source
+// never appears twice, while keeping the first-seen label for display.
+function normalizeAnalyticsKey(value: unknown): string {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
+}
+
+function countAnalytics(
+  rows: Array<Record<string, any>>,
+  field: "country" | "discovery_source",
+): Array<{ name: string; count: number; percent: number }> {
+  const groups = new Map<string, { name: string; count: number }>();
+  for (const row of rows) {
+    const raw = typeof row?.[field] === "string" ? row[field].trim().replace(/\s+/g, " ") : "";
+    if (!raw) continue;
+    const key = raw.toLowerCase();
+    const existing = groups.get(key);
+    if (existing) existing.count += 1;
+    else groups.set(key, { name: raw, count: 1 });
+  }
+  const values = Array.from(groups.values());
+  const total = values.reduce((sum, item) => sum + item.count, 0);
+  return values
+    .map((item) => ({
+      ...item,
+      percent: Math.round((item.count / (total || 1)) * 100),
+    }))
+    .sort((a, b) => b.count - a.count);
+}
+
 const NAV_ITEMS: { id: Section; label: string; icon: any; badgeKey?: string }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "interns", label: "Interns", icon: Users },
@@ -590,69 +620,55 @@ function AdminPage() {
   const recentInterns = useMemo(() => [...internships].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 5), [internships]);
   const completionRate = useMemo(() => Math.round((completedCount / (internships.length || 1)) * 100), [internships, completedCount]);
 
-  const countryData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const d of discoveryData) {
-      if (!d.country) continue;
-      counts[d.country] = (counts[d.country] || 0) + 1;
-    }
-    return Object.entries(counts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count);
-  }, [discoveryData]);
+  const countryData = useMemo(() => countAnalytics(discoveryData, "country"), [discoveryData]);
 
-  const discoverySourceData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    let total = 0;
-    for (const d of discoveryData) {
-      if (!d.discovery_source) continue;
-      counts[d.discovery_source] = (counts[d.discovery_source] || 0) + 1;
-      total++;
-    }
-    return Object.entries(counts)
-      .map(([name, count]) => ({ name, count, percent: Math.round((count / (total || 1)) * 100) }))
-      .sort((a, b) => b.count - a.count);
-  }, [discoveryData]);
+  const discoverySourceData = useMemo(
+    () => countAnalytics(discoveryData, "discovery_source"),
+    [discoveryData],
+  );
 
   const filteredDiscoveryRecords = useMemo(() => {
     let result = discoveryData;
-    if (filterCountry !== "all") result = result.filter((d) => d.country === filterCountry);
-    if (filterDiscovery !== "all") result = result.filter((d) => d.discovery_source === filterDiscovery);
+    if (filterCountry !== "all") {
+      const key = normalizeAnalyticsKey(filterCountry);
+      result = result.filter((d) => normalizeAnalyticsKey(d.country) === key);
+    }
+    if (filterDiscovery !== "all") {
+      const key = normalizeAnalyticsKey(filterDiscovery);
+      result = result.filter((d) => normalizeAnalyticsKey(d.discovery_source) === key);
+    }
     return result;
   }, [discoveryData, filterCountry, filterDiscovery]);
 
-  const filteredCountryData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const d of filteredDiscoveryRecords) {
-      if (!d.country) continue;
-      counts[d.country] = (counts[d.country] || 0) + 1;
-    }
-    return Object.entries(counts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count);
-  }, [filteredDiscoveryRecords]);
+  const filteredCountryData = useMemo(
+    () => countAnalytics(filteredDiscoveryRecords, "country"),
+    [filteredDiscoveryRecords],
+  );
 
-  const filteredDiscoveryData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    let total = 0;
-    for (const d of filteredDiscoveryRecords) {
-      if (!d.discovery_source) continue;
-      counts[d.discovery_source] = (counts[d.discovery_source] || 0) + 1;
-      total++;
-    }
-    return Object.entries(counts)
-      .map(([name, count]) => ({ name, count, percent: Math.round((count / (total || 1)) * 100) }))
-      .sort((a, b) => b.count - a.count);
-  }, [filteredDiscoveryRecords]);
+  const filteredDiscoveryData = useMemo(
+    () => countAnalytics(filteredDiscoveryRecords, "discovery_source"),
+    [filteredDiscoveryRecords],
+  );
 
   const uniqueCountries = useMemo(() => {
-    const set = new Set(discoveryData.map((d) => d.country).filter(Boolean));
-    return Array.from(set).sort();
+    const map = new Map<string, string>();
+    for (const d of discoveryData) {
+      const display = typeof d.country === "string" ? d.country.trim().replace(/\s+/g, " ") : "";
+      const key = normalizeAnalyticsKey(display);
+      if (key && !map.has(key)) map.set(key, display);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
   }, [discoveryData]);
 
   const uniqueDiscoverySources = useMemo(() => {
-    const set = new Set(discoveryData.map((d) => d.discovery_source).filter(Boolean));
-    return Array.from(set).sort();
+    const map = new Map<string, string>();
+    for (const d of discoveryData) {
+      const display =
+        typeof d.discovery_source === "string" ? d.discovery_source.trim().replace(/\s+/g, " ") : "";
+      const key = normalizeAnalyticsKey(display);
+      if (key && !map.has(key)) map.set(key, display);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
   }, [discoveryData]);
 
   const notifications = useMemo(() => {
