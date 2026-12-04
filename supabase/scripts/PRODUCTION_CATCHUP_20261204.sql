@@ -16,6 +16,18 @@
 --     20260917000001_fix_full_stack_task_duplication.sql has been removed.
 --   * No profiles / internships / submissions / certificate rows are deleted.
 --   * Existing evidence files and progress values are never modified.
+--
+-- NOTE ON ENUM VALUES:
+--   This script contains two `ALTER TYPE ... ADD VALUE IF NOT EXISTS` statements
+--   for 'intern' and 'active'. If your SQL editor wraps the whole paste in one
+--   transaction and complains that ADD VALUE cannot run inside a transaction,
+--   run those two lines on their own first, then re-run this script.
+--   On this project both values already exist, so they are normally no-ops.
+--
+-- NOTE ON EMAIL CONFIRMATION:
+--   The final section (from 20261203000100) confirms existing users whose
+--   email_confirmed_at is NULL. That is intentional for this portal's
+--   auto-confirm policy. It does not reset passwords and deletes nothing.
 -- =============================================================================
 
 
