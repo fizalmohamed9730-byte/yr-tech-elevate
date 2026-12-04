@@ -119,7 +119,12 @@ function signInErrorMessage(error: any): string {
   }
 
   const code = String(error?.code ?? "").toLowerCase();
-  if (code === "email_not_confirmed") {
+  const rawMessage = String(error?.message ?? "").toLowerCase();
+  if (
+    code === "email_not_confirmed" ||
+    rawMessage.includes("email not confirmed") ||
+    rawMessage.includes("not confirmed")
+  ) {
     return "Your email address has not been confirmed yet. Check your inbox or resend the confirmation email.";
   }
   if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") {
@@ -345,6 +350,37 @@ function AuthPage() {
     setResending(false);
   }
 
+  // Always-available recovery path for students whose account is unconfirmed.
+  // We intentionally show a generic message so the form cannot be used to
+  // enumerate which email addresses exist.
+  async function handleResendForEnteredEmail() {
+    const raw = (document.getElementById("si-email") as HTMLInputElement)?.value;
+    const email = raw?.trim().toLowerCase();
+    if (!email) return toast.error("Enter your email address first.");
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/auth` },
+      });
+      if (error) {
+        console.error("[auth] resend-by-email error:", error.code, error.message);
+        if (String(error.code ?? "").includes("rate") || Number(error.status) === 429) {
+          toast.error("Too many attempts. Please wait a minute and try again.");
+        } else {
+          toast.success("If this email needs confirmation, a new link has been sent.");
+        }
+      } else {
+        toast.success("If this email needs confirmation, a new link has been sent.");
+      }
+    } catch (err: any) {
+      console.error("[auth] resend-by-email exception:", err?.message);
+      toast.error("Unable to reach the server. Check your connection and try again.");
+    }
+    setResending(false);
+  }
+
   async function handleForgotPassword() {
     const rawEmail = (document.getElementById("si-email") as HTMLInputElement)?.value;
     const email = rawEmail?.trim().toLowerCase();
@@ -384,7 +420,10 @@ function AuthPage() {
         hasSession: !!data?.session,
       });
 
-      if (error?.code === "email_not_confirmed") {
+      const unconfirmed =
+        error?.code === "email_not_confirmed" ||
+        /email.*not.*confirmed|not confirmed/i.test(String(error?.message ?? ""));
+      if (unconfirmed) {
         setEmailUnconfirmed(true);
         setUnconfirmedEmail(parsed.data.email);
         setLoading(false);
@@ -753,6 +792,17 @@ function AuthPage() {
                   className="w-full bg-gradient-primary text-primary-foreground"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-xs text-muted-foreground"
+                  onClick={handleResendForEnteredEmail}
+                  disabled={resending}
+                >
+                  {resending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Didn't get the confirmation email? Resend
                 </Button>
               </form>
             </TabsContent>
