@@ -5,12 +5,14 @@ type Theme = "dark" | "light";
 const STORAGE_KEY = "admin-theme";
 
 function getInitialTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
-  } catch {}
-  return "dark";
+  } catch {
+    return "light";
+  }
+  return "light";
 }
 
 export function useAdminTheme() {
@@ -30,7 +32,11 @@ export function useAdminTheme() {
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
-    try { localStorage.setItem(STORAGE_KEY, t); } catch {}
+    try {
+      localStorage.setItem(STORAGE_KEY, t);
+    } catch {
+      void 0;
+    }
   }, []);
 
   const toggleTheme = useCallback(() => {

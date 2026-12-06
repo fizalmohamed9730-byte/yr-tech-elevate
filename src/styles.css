@@ -70,32 +70,33 @@
 :root {
   --radius: 0.75rem;
   /* Admin tokens */
-  --admin-page: #f0f4f8;
+  --admin-page: #f5f7fb;
   --admin-sidebar: #ffffff;
-  --admin-sidebar-border: #e2e8f0;
-  --admin-header: #ffffff;
-  --admin-header-border: #e2e8f0;
+  --admin-sidebar-border: #e6eaf0;
+  --admin-header: rgba(255, 255, 255, 0.88);
+  --admin-header-border: #e6eaf0;
   --admin-card: #ffffff;
-  --admin-card-border: #e2e8f0;
-  --admin-card-hover: #f1f5f9;
-  --admin-text: #0f172a;
-  --admin-text-secondary: #475569;
-  --admin-text-muted: #94a3b8;
-  --admin-input: #f1f5f9;
-  --admin-input-border: #e2e8f0;
-  --admin-input-placeholder: #94a3b8;
+  --admin-card-border: #e6eaf0;
+  --admin-card-hover: #f8fafc;
+  --admin-text: #111827;
+  --admin-text-secondary: #4b5563;
+  --admin-text-muted: #8a94a6;
+  --admin-input: #ffffff;
+  --admin-input-border: #dce2ea;
+  --admin-input-placeholder: #9aa4b2;
   --admin-table-hover: #f8fafc;
-  --admin-nav-active-bg: #2563eb;
-  --admin-nav-hover-bg: #f1f5f9;
+  --admin-nav-active-bg: #eff6ff;
+  --admin-nav-active-text: #1d4ed8;
+  --admin-nav-hover-bg: #f3f6fa;
   --admin-dialog: #ffffff;
-  --admin-dialog-border: #e2e8f0;
-  --admin-feedback-bg: #f1f5f9;
+  --admin-dialog-border: #e6eaf0;
+  --admin-feedback-bg: #f8fafc;
   --admin-feedback-text: #334155;
-  --admin-loading-bg: #f0f4f8;
-  --admin-skeleton: #e2e8f0;
-  --admin-progress-bg: #e2e8f0;
+  --admin-loading-bg: #f5f7fb;
+  --admin-skeleton: #e8edf3;
+  --admin-progress-bg: #e6eaf0;
   --admin-select-bg: #ffffff;
-  --admin-badge-bg: #f1f5f9;
+  --admin-badge-bg: #f3f6fa;
   /* Core palette */
   --background: oklch(0.96 0.005 250);
   --foreground: oklch(0.17 0.025 255);
@@ -164,6 +165,7 @@
   --admin-input-placeholder: #64748b;
   --admin-table-hover: rgba(255,255,255,0.02);
   --admin-nav-active-bg: rgba(37,99,235,0.2);
+  --admin-nav-active-text: #93c5fd;
   --admin-nav-hover-bg: rgba(255,255,255,0.05);
   --admin-dialog: #0d1f3c;
   --admin-dialog-border: rgba(255,255,255,0.1);
@@ -234,6 +236,28 @@
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  #admin-root {
+    color-scheme: light;
+  }
+
+  #admin-root.dark {
+    color-scheme: dark;
+  }
+
+  #admin-root ::selection {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+
+  #admin-root * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  #admin-root.dark * {
+    scrollbar-color: #334155 transparent;
   }
 
   h1, h2, h3, h4, h5, h6 {

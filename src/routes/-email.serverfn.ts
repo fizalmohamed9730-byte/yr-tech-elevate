@@ -1,9 +1,17 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any -- server function uses dynamic Supabase/service-role responses; authorization checks are explicit above. */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getEmailConfig } from "@/lib/config.server";
 import { generateOfferLetterPDFBuffer, generateCertificatePDFBuffer } from "@/lib/pdf.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { Resend } from "resend";
+import {
+  assertAdminUser,
+  loadTrustedCertificateRecipient,
+  loadTrustedOfferRecipient,
+  type DbClient,
+} from "@/lib/email-admin-auth";
 
 const OFFER_LETTER_HTML = `<!DOCTYPE html>
 <html>
@@ -15,7 +23,7 @@ const OFFER_LETTER_HTML = `<!DOCTYPE html>
   <div style="max-width:600px;margin:0 auto;padding:32px 24px;">
     <div style="text-align:center;margin-bottom:24px;">
       <h1 style="margin:0;font-size:24px;color:#2563eb;">YR NOVATECH</h1>
-      <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">INNOVATE • DEVELOP • DELIVER</p>
+      <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">INNOVATE �?� DEVELOP �?� DELIVER</p>
     </div>
     <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;">
       <p style="font-size:16px;margin:0 0 16px;">Dear {{fullName}},</p>
@@ -48,7 +56,7 @@ const CERTIFICATE_HTML = `<!DOCTYPE html>
   <div style="max-width:600px;margin:0 auto;padding:32px 24px;">
     <div style="text-align:center;margin-bottom:24px;">
       <h1 style="margin:0;font-size:24px;color:#2563eb;">YR NOVATECH</h1>
-      <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">INNOVATE • DEVELOP • DELIVER</p>
+      <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">INNOVATE �?� DEVELOP �?� DELIVER</p>
     </div>
     <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;">
       <p style="font-size:16px;margin:0 0 16px;">Dear {{fullName}},</p>
@@ -79,280 +87,312 @@ function fillTemplate(html: string, vars: Record<string, string>) {
   return result;
 }
 
-export const sendOfferLetterEmail = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      internshipId: z.string().uuid(),
-      email: z.string().email(),
-      fullName: z.string().min(1),
-      domain: z.string().min(1),
-      duration: z.string().min(1),
-      internshipCode: z.string().min(1),
-      offerCode: z.string().min(1),
-      startedAt: z.string().nullable().optional(),
-    }),
-  )
-  .handler(async ({ data }) => {
+type EmailSendResult = { success: boolean; error?: string; messageId?: string | null };
+
+async function sendOfferLetterEmailInternal(data: {
+  internshipId: string;
+  email: string;
+  fullName: string;
+  domain: string;
+  duration: string;
+  internshipCode: string;
+  offerCode: string;
+  startedAt: string | null;
+}): Promise<EmailSendResult> {
+  try {
+    const maskedEmail = data.email.replace(/(.{2})(.*)(@.*)/, "$1***$3");
+    console.log(`[email] === sendOfferLetterEmail invoked ===`);
+    console.log(`[email] internshipId: ${data.internshipId}`);
+    console.log(`[email] recipient: ${maskedEmail}`);
+    console.log(`[email] intern: ${data.fullName}`);
+    console.log(`[email] internshipCode: ${data.internshipCode}`);
+
+    const config = getEmailConfig();
+    console.log(`[email] RESEND_API_KEY present: ${!!config.resendApiKey}`);
+    console.log(`[email] EMAIL_FROM: ${config.emailFrom}`);
+
+    if (!config.resendApiKey) {
+      const errMsg =
+        "RESEND_API_KEY environment variable is not configured. Set it in Vercel Dashboard > Settings > Environment Variables.";
+      console.error(`[email] FATAL: ${errMsg}`);
+      return { success: false, error: errMsg };
+    }
+
+    console.log(`[email] Generating offer letter PDF...`);
+    let pdfBuffer: Buffer;
     try {
-      const maskedEmail = data.email.replace(/(.{2})(.*)(@.*)/, "$1***$3");
-      console.log(`[email] === sendOfferLetterEmail invoked ===`);
-      console.log(`[email] internshipId: ${data.internshipId}`);
-      console.log(`[email] recipient: ${maskedEmail}`);
-      console.log(`[email] intern: ${data.fullName}`);
-      console.log(`[email] internshipCode: ${data.internshipCode}`);
-
-      const config = getEmailConfig();
-      console.log(`[email] RESEND_API_KEY present: ${!!config.resendApiKey}`);
-      console.log(`[email] EMAIL_FROM: ${config.emailFrom}`);
-
-      if (!config.resendApiKey) {
-        const errMsg =
-          "RESEND_API_KEY environment variable is not configured. Set it in Vercel Dashboard > Settings > Environment Variables.";
-        console.error(`[email] FATAL: ${errMsg}`);
-        return { success: false, error: errMsg };
+      pdfBuffer = await generateOfferLetterPDFBuffer({
+        fullName: data.fullName,
+        domain: data.domain,
+        internshipCode: data.internshipCode,
+        offerCode: data.offerCode,
+        startedAt: data.startedAt,
+        duration: data.duration,
+      });
+      console.log(`[email] PDF generated: ${pdfBuffer.length} bytes`);
+      if (pdfBuffer.length < 500) {
+        console.warn(
+          `[email] WARNING: PDF seems too small (${pdfBuffer.length} bytes) �?" images may not have loaded`,
+        );
       }
-
-      console.log(`[email] Generating offer letter PDF...`);
-      let pdfBuffer: Buffer;
-      try {
-        pdfBuffer = await generateOfferLetterPDFBuffer({
-          fullName: data.fullName,
-          domain: data.domain,
-          internshipCode: data.internshipCode,
-          offerCode: data.offerCode,
-          startedAt: data.startedAt,
-          duration: data.duration,
-        });
-        console.log(`[email] PDF generated: ${pdfBuffer.length} bytes`);
-        if (pdfBuffer.length < 500) {
-          console.warn(
-            `[email] WARNING: PDF seems too small (${pdfBuffer.length} bytes) — images may not have loaded`,
-          );
-        }
-      } catch (pdfErr: any) {
-        const errMsg = `PDF generation failed: ${pdfErr?.message ?? "Unknown error"}`;
-        console.error(`[email] ${errMsg}`);
-        try {
-          await (supabaseAdmin as any)
-            .from("internships")
-            .update({
-              offer_letter_email_sent: false,
-              offer_letter_email_error: errMsg.slice(0, 500),
-            })
-            .eq("id", data.internshipId);
-        } catch {}
-        return { success: false, error: errMsg };
-      }
-
-      console.log(`[email] Calling Resend API...`);
-      let resendResult: any;
-      let resendError: any;
-      try {
-        const resend = new Resend(config.resendApiKey);
-        const response = await resend.emails.send({
-          from: config.emailFrom,
-          to: [data.email],
-          replyTo: config.emailReplyTo,
-          subject: "YR NOVATECH - Internship Offer Letter",
-          html: fillTemplate(OFFER_LETTER_HTML, {
-            fullName: data.fullName,
-            internshipCode: data.internshipCode,
-            domain: data.domain,
-            duration: data.duration,
-          }),
-          attachments: [
-            {
-              filename: `offer-letter-${data.internshipCode}.pdf`,
-              content: pdfBuffer,
-              contentType: "application/pdf",
-            },
-          ],
-        });
-        resendResult = response.data;
-        resendError = response.error;
-      } catch (sendErr: any) {
-        resendError = sendErr;
-        console.error(`[email] Resend API call threw:`, sendErr);
-      }
-
-      if (resendError) {
-        const errMsg = `Resend error: ${resendError.message ?? JSON.stringify(resendError)}`;
-        console.error(`[email] ${errMsg}`);
-        try {
-          await (supabaseAdmin as any)
-            .from("internships")
-            .update({
-              offer_letter_email_sent: false,
-              offer_letter_email_error: errMsg.slice(0, 500),
-            })
-            .eq("id", data.internshipId);
-          console.log(`[email] Failure recorded in DB for internship ${data.internshipId}`);
-        } catch (dbErr) {
-          console.error(`[email] Failed to record error in DB:`, dbErr);
-        }
-        return { success: false, error: errMsg };
-      }
-
-      const messageId = resendResult?.id ?? null;
-      console.log(`[email] Resend accepted email. Message ID: ${messageId}`);
+    } catch (pdfErr: any) {
+      const errMsg = `PDF generation failed: ${pdfErr?.message ?? "Unknown error"}`;
+      console.error(`[email] ${errMsg}`);
       try {
         await (supabaseAdmin as any)
           .from("internships")
           .update({
-            offer_letter_email_sent: true,
-            offer_letter_email_sent_at: new Date().toISOString(),
-            offer_letter_email_error: null,
-            offer_letter_resend_message_id: messageId,
+            offer_letter_email_sent: false,
+            offer_letter_email_error: errMsg.slice(0, 500),
           })
           .eq("id", data.internshipId);
-        console.log(`[email] Success recorded in DB for internship ${data.internshipId}`);
-      } catch (dbErr) {
-        console.error(`[email] Failed to record success in DB:`, dbErr);
+      } catch {
+        // Best-effort failure tracking; do not mask original error.
       }
-
-      console.log(`[email] === sendOfferLetterEmail complete ===`);
-      return { success: true, messageId };
-    } catch (err: any) {
-      console.error(`[email] UNHANDLED ERROR in sendOfferLetterEmail:`, err);
-      return { success: false, error: `Server error: ${err?.message ?? "Unknown error"}` };
+      return { success: false, error: errMsg };
     }
+
+    console.log(`[email] Calling Resend API...`);
+    let resendResult: any;
+    let resendError: any;
+    try {
+      const resend = new Resend(config.resendApiKey);
+      const response = await resend.emails.send({
+        from: config.emailFrom,
+        to: [data.email],
+        replyTo: config.emailReplyTo,
+        subject: "YR NOVATECH - Internship Offer Letter",
+        html: fillTemplate(OFFER_LETTER_HTML, {
+          fullName: data.fullName,
+          internshipCode: data.internshipCode,
+          domain: data.domain,
+          duration: data.duration,
+        }),
+        attachments: [
+          {
+            filename: `offer-letter-${data.internshipCode}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          },
+        ],
+      });
+      resendResult = response.data;
+      resendError = response.error;
+    } catch (sendErr: any) {
+      resendError = sendErr;
+      console.error(`[email] Resend API call threw:`, sendErr);
+    }
+
+    if (resendError) {
+      const errMsg = `Resend error: ${resendError.message ?? JSON.stringify(resendError)}`;
+      console.error(`[email] ${errMsg}`);
+      try {
+        await (supabaseAdmin as any)
+          .from("internships")
+          .update({
+            offer_letter_email_sent: false,
+            offer_letter_email_error: errMsg.slice(0, 500),
+          })
+          .eq("id", data.internshipId);
+        console.log(`[email] Failure recorded in DB for internship ${data.internshipId}`);
+      } catch (dbErr) {
+        console.error(`[email] Failed to record error in DB:`, dbErr);
+      }
+      return { success: false, error: errMsg };
+    }
+
+    const messageId = resendResult?.id ?? null;
+    console.log(`[email] Resend accepted email. Message ID: ${messageId}`);
+    try {
+      await (supabaseAdmin as any)
+        .from("internships")
+        .update({
+          offer_letter_email_sent: true,
+          offer_letter_email_sent_at: new Date().toISOString(),
+          offer_letter_email_error: null,
+          offer_letter_resend_message_id: messageId,
+        })
+        .eq("id", data.internshipId);
+      console.log(`[email] Success recorded in DB for internship ${data.internshipId}`);
+    } catch (dbErr) {
+      console.error(`[email] Failed to record success in DB:`, dbErr);
+    }
+
+    console.log(`[email] === sendOfferLetterEmail complete ===`);
+    return { success: true, messageId };
+  } catch (err: any) {
+    console.error(`[email] UNHANDLED ERROR in sendOfferLetterEmail:`, err);
+    return { success: false, error: `Server error: ${err?.message ?? "Unknown error"}` };
+  }
+}
+
+async function sendCertificateEmailInternal(data: {
+  internshipId: string;
+  email: string;
+  fullName: string;
+  domain: string;
+  duration: string;
+  internshipCode: string;
+  certificateCode: string;
+  issuedAt: string | null;
+}): Promise<EmailSendResult> {
+  try {
+    const maskedEmail = data.email.replace(/(.{2})(.*)(@.*)/, "$1***$3");
+    console.log(`[email] === sendCertificateEmail invoked ===`);
+    console.log(`[email] internshipId: ${data.internshipId}`);
+    console.log(`[email] recipient: ${maskedEmail}`);
+    console.log(`[email] intern: ${data.fullName}`);
+    console.log(`[email] internshipCode: ${data.internshipCode}`);
+
+    const config = getEmailConfig();
+    console.log(`[email] RESEND_API_KEY present: ${!!config.resendApiKey}`);
+    console.log(`[email] EMAIL_FROM: ${config.emailFrom}`);
+
+    if (!config.resendApiKey) {
+      const errMsg =
+        "RESEND_API_KEY environment variable is not configured. Set it in Vercel Dashboard > Settings > Environment Variables.";
+      console.error(`[email] FATAL: ${errMsg}`);
+      return { success: false, error: errMsg };
+    }
+
+    console.log(`[email] Generating certificate PDF...`);
+    let pdfBuffer: Buffer;
+    try {
+      pdfBuffer = await generateCertificatePDFBuffer({
+        fullName: data.fullName,
+        domain: data.domain,
+        internshipCode: data.internshipCode,
+        certificateCode: data.certificateCode,
+        issuedAt: data.issuedAt,
+        duration: data.duration,
+      });
+      console.log(`[email] PDF generated: ${pdfBuffer.length} bytes`);
+      if (pdfBuffer.length < 500) {
+        console.warn(
+          `[email] WARNING: PDF seems too small (${pdfBuffer.length} bytes) �?" images may not have loaded`,
+        );
+      }
+    } catch (pdfErr: any) {
+      const errMsg = `PDF generation failed: ${pdfErr?.message ?? "Unknown error"}`;
+      console.error(`[email] ${errMsg}`);
+      try {
+        await (supabaseAdmin as any)
+          .from("internships")
+          .update({
+            certificate_email_sent: false,
+            certificate_email_error: errMsg.slice(0, 500),
+          })
+          .eq("id", data.internshipId);
+      } catch {
+        // Best-effort failure tracking; do not mask original error.
+      }
+      return { success: false, error: errMsg };
+    }
+
+    console.log(`[email] Calling Resend API...`);
+    let resendResult: any;
+    let resendError: any;
+    try {
+      const resend = new Resend(config.resendApiKey);
+      const response = await resend.emails.send({
+        from: config.emailFrom,
+        to: [data.email],
+        replyTo: config.emailReplyTo,
+        subject: "YR NOVATECH - Internship Completion Certificate",
+        html: fillTemplate(CERTIFICATE_HTML, {
+          fullName: data.fullName,
+          internshipCode: data.internshipCode,
+          domain: data.domain,
+          duration: data.duration,
+        }),
+        attachments: [
+          {
+            filename: `certificate-${data.internshipCode}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          },
+        ],
+      });
+      resendResult = response.data;
+      resendError = response.error;
+    } catch (sendErr: any) {
+      resendError = sendErr;
+      console.error(`[email] Resend API call threw:`, sendErr);
+    }
+
+    if (resendError) {
+      const errMsg = `Resend error: ${resendError.message ?? JSON.stringify(resendError)}`;
+      console.error(`[email] ${errMsg}`);
+      try {
+        await (supabaseAdmin as any)
+          .from("internships")
+          .update({
+            certificate_email_sent: false,
+            certificate_email_error: errMsg.slice(0, 500),
+          })
+          .eq("id", data.internshipId);
+        console.log(`[email] Failure recorded in DB for internship ${data.internshipId}`);
+      } catch (dbErr) {
+        console.error(`[email] Failed to record error in DB:`, dbErr);
+      }
+      return { success: false, error: errMsg };
+    }
+
+    const messageId = resendResult?.id ?? null;
+    console.log(`[email] Resend accepted email. Message ID: ${messageId}`);
+    try {
+      await (supabaseAdmin as any)
+        .from("internships")
+        .update({
+          certificate_email_sent: true,
+          certificate_email_sent_at: new Date().toISOString(),
+          certificate_email_error: null,
+          certificate_resend_message_id: messageId,
+        })
+        .eq("id", data.internshipId);
+      console.log(`[email] Success recorded in DB for internship ${data.internshipId}`);
+    } catch (dbErr) {
+      console.error(`[email] Failed to record success in DB:`, dbErr);
+    }
+
+    console.log(`[email] === sendCertificateEmail complete ===`);
+    return { success: true, messageId };
+  } catch (err: any) {
+    console.error(`[email] UNHANDLED ERROR in sendCertificateEmail:`, err);
+    return { success: false, error: `Server error: ${err?.message ?? "Unknown error"}` };
+  }
+}
+
+export const sendOfferLetterEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      internshipId: z.string().uuid(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    // Authorize before touching service-role client or sending email.
+    await assertAdminUser(context.supabase, context.userId);
+    const trusted = await loadTrustedOfferRecipient(
+      supabaseAdmin as unknown as DbClient,
+      data.internshipId,
+    );
+    return sendOfferLetterEmailInternal(trusted);
   });
 
 export const sendCertificateEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator(
     z.object({
       internshipId: z.string().uuid(),
-      email: z.string().email(),
-      fullName: z.string().min(1),
-      domain: z.string().min(1),
-      duration: z.string().min(1),
-      internshipCode: z.string().min(1),
-      certificateCode: z.string().min(1),
-      issuedAt: z.string().nullable().optional(),
     }),
   )
-  .handler(async ({ data }) => {
-    try {
-      const maskedEmail = data.email.replace(/(.{2})(.*)(@.*)/, "$1***$3");
-      console.log(`[email] === sendCertificateEmail invoked ===`);
-      console.log(`[email] internshipId: ${data.internshipId}`);
-      console.log(`[email] recipient: ${maskedEmail}`);
-      console.log(`[email] intern: ${data.fullName}`);
-      console.log(`[email] internshipCode: ${data.internshipCode}`);
-
-      const config = getEmailConfig();
-      console.log(`[email] RESEND_API_KEY present: ${!!config.resendApiKey}`);
-      console.log(`[email] EMAIL_FROM: ${config.emailFrom}`);
-
-      if (!config.resendApiKey) {
-        const errMsg =
-          "RESEND_API_KEY environment variable is not configured. Set it in Vercel Dashboard > Settings > Environment Variables.";
-        console.error(`[email] FATAL: ${errMsg}`);
-        return { success: false, error: errMsg };
-      }
-
-      console.log(`[email] Generating certificate PDF...`);
-      let pdfBuffer: Buffer;
-      try {
-        pdfBuffer = await generateCertificatePDFBuffer({
-          fullName: data.fullName,
-          domain: data.domain,
-          internshipCode: data.internshipCode,
-          certificateCode: data.certificateCode,
-          issuedAt: data.issuedAt,
-          duration: data.duration,
-        });
-        console.log(`[email] PDF generated: ${pdfBuffer.length} bytes`);
-        if (pdfBuffer.length < 500) {
-          console.warn(
-            `[email] WARNING: PDF seems too small (${pdfBuffer.length} bytes) — images may not have loaded`,
-          );
-        }
-      } catch (pdfErr: any) {
-        const errMsg = `PDF generation failed: ${pdfErr?.message ?? "Unknown error"}`;
-        console.error(`[email] ${errMsg}`);
-        try {
-          await (supabaseAdmin as any)
-            .from("internships")
-            .update({
-              certificate_email_sent: false,
-              certificate_email_error: errMsg.slice(0, 500),
-            })
-            .eq("id", data.internshipId);
-        } catch {}
-        return { success: false, error: errMsg };
-      }
-
-      console.log(`[email] Calling Resend API...`);
-      let resendResult: any;
-      let resendError: any;
-      try {
-        const resend = new Resend(config.resendApiKey);
-        const response = await resend.emails.send({
-          from: config.emailFrom,
-          to: [data.email],
-          replyTo: config.emailReplyTo,
-          subject: "YR NOVATECH - Internship Completion Certificate",
-          html: fillTemplate(CERTIFICATE_HTML, {
-            fullName: data.fullName,
-            internshipCode: data.internshipCode,
-            domain: data.domain,
-            duration: data.duration,
-          }),
-          attachments: [
-            {
-              filename: `certificate-${data.internshipCode}.pdf`,
-              content: pdfBuffer,
-              contentType: "application/pdf",
-            },
-          ],
-        });
-        resendResult = response.data;
-        resendError = response.error;
-      } catch (sendErr: any) {
-        resendError = sendErr;
-        console.error(`[email] Resend API call threw:`, sendErr);
-      }
-
-      if (resendError) {
-        const errMsg = `Resend error: ${resendError.message ?? JSON.stringify(resendError)}`;
-        console.error(`[email] ${errMsg}`);
-        try {
-          await (supabaseAdmin as any)
-            .from("internships")
-            .update({
-              certificate_email_sent: false,
-              certificate_email_error: errMsg.slice(0, 500),
-            })
-            .eq("id", data.internshipId);
-          console.log(`[email] Failure recorded in DB for internship ${data.internshipId}`);
-        } catch (dbErr) {
-          console.error(`[email] Failed to record error in DB:`, dbErr);
-        }
-        return { success: false, error: errMsg };
-      }
-
-      const messageId = resendResult?.id ?? null;
-      console.log(`[email] Resend accepted email. Message ID: ${messageId}`);
-      try {
-        await (supabaseAdmin as any)
-          .from("internships")
-          .update({
-            certificate_email_sent: true,
-            certificate_email_sent_at: new Date().toISOString(),
-            certificate_email_error: null,
-            certificate_resend_message_id: messageId,
-          })
-          .eq("id", data.internshipId);
-        console.log(`[email] Success recorded in DB for internship ${data.internshipId}`);
-      } catch (dbErr) {
-        console.error(`[email] Failed to record success in DB:`, dbErr);
-      }
-
-      console.log(`[email] === sendCertificateEmail complete ===`);
-      return { success: true, messageId };
-    } catch (err: any) {
-      console.error(`[email] UNHANDLED ERROR in sendCertificateEmail:`, err);
-      return { success: false, error: `Server error: ${err?.message ?? "Unknown error"}` };
-    }
+  .handler(async ({ data, context }) => {
+    // Authorize before touching service-role client or sending email.
+    await assertAdminUser(context.supabase, context.userId);
+    const trusted = await loadTrustedCertificateRecipient(
+      supabaseAdmin as unknown as DbClient,
+      data.internshipId,
+    );
+    return sendCertificateEmailInternal(trusted);
   });

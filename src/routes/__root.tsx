@@ -125,7 +125,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon-180.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,
@@ -189,12 +192,17 @@ function RootComponent() {
   const { pathname, hash } = useRouterState({
     select: (state) => state.location,
   });
+  // The admin console renders its own chrome (sidebar, header, footer-free main).
+  // Hiding the marketing header/footer here keeps /admin a focused workspace.
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
   useEffect(() => {
     if (!isAdBlockedPath(pathname, hash)) return;
 
     const removeAds = (root: ParentNode) => {
-      root.querySelectorAll("ins.adsbygoogle, .google-auto-placed").forEach((node) => node.remove());
+      root
+        .querySelectorAll("ins.adsbygoogle, .google-auto-placed")
+        .forEach((node) => node.remove());
     };
 
     removeAds(document);
@@ -214,9 +222,7 @@ function RootComponent() {
   // eliminated from production bundles.
   useEffect(() => {
     if (import.meta.env.DEV) {
-      void import("@/lib/supabase-diagnostics").then((m) =>
-        m.installSupabaseDiagnostics(),
-      );
+      void import("@/lib/supabase-diagnostics").then((m) => m.installSupabaseDiagnostics());
     }
   }, []);
 
@@ -230,9 +236,7 @@ function RootComponent() {
       const onLoad = () => {
         void navigator.serviceWorker
           .register("/sw.js")
-          .catch((err) =>
-            console.warn("[pwa] service worker registration failed:", err),
-          );
+          .catch((err) => console.warn("[pwa] service worker registration failed:", err));
       };
       window.addEventListener("load", onLoad);
       return () => window.removeEventListener("load", onLoad);
@@ -242,11 +246,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="flex min-h-screen flex-col">
-        <Header />
+        {!isAdminRoute && <Header />}
         <main className="flex-1">
           <Outlet />
         </main>
-        <Footer />
+        {!isAdminRoute && <Footer />}
         <Toaster />
       </div>
     </QueryClientProvider>
