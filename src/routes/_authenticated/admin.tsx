@@ -767,11 +767,15 @@ function AdminPage() {
             }
           }
         } else {
-          // Keep base rows usable; the section error is surfaced to the admin.
+          // Keep base rows usable; genuine failures are surfaced to the admin.
+          // Schema mismatches (e.g. optional revocation columns not deployed)
+          // must not fail the whole internships section.
           for (const intern of i) {
             intern.certificate_status = intern.certificate_status ?? "none";
           }
-          if (extRes.failed) extResFailed = { message: extRes.supabaseError?.message };
+          if (extRes.failed && !isSchemaMismatchError(extRes.supabaseError)) {
+            extResFailed = { message: extRes.supabaseError?.message };
+          }
         }
       }
 
