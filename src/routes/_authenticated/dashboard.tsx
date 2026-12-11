@@ -20,7 +20,13 @@ import {
   BookOpen, Download, LayoutDashboard, Filter, RefreshCw, Info, Lock,
   ChevronDown, Send, CheckCheck, HelpCircle, Layers, CheckSquare
 } from "lucide-react";
-import { getTasksForSlug, isValidTaskNo, type TaskDef } from "@/lib/tasks";
+import {
+  deriveInternshipStatus,
+  getTasksForSlug,
+  internshipStatusLabel,
+  isValidTaskNo,
+  type TaskDef,
+} from "@/lib/tasks";
 import { downloadCertificate, downloadOfferLetterAnywhere, downloadIdCard, viewOfferLetterFromStorage } from "@/lib/pdf";
 import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
@@ -314,6 +320,15 @@ export function Dashboard() {
   }).length;
   const remainingCount = Math.max(0, durationTasksCount - approvedTaskCount);
   const allRequiredApproved = tasks.length > 0 && tasks.every((t) => submissionByNo.get(t.no)?.status === "approved");
+  // Show completion only when the task data proves it. The stored internships.status
+  // can lag behind (or run ahead of) the domain-aware required task count, so it must
+  // never be the sole source of a "Completed" badge.
+  const derivedStatus = deriveInternshipStatus(
+    internship?.status,
+    approvedTaskCount,
+    durationTasksCount,
+    pendingReviewCount,
+  );
 
   function isTaskUnlocked(taskNo: number): boolean {
     if (taskNo === 1) return true;
@@ -489,8 +504,8 @@ export function Dashboard() {
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground truncate">
                     Welcome back, {profile?.full_name?.split(" ")[0] ?? "Intern"}
                   </h1>
-                  <Badge variant={internship.status === "completed" ? "default" : "secondary"} className="capitalize text-xs font-medium">
-                    {internship.status}
+                  <Badge variant={derivedStatus === "completed" ? "default" : "secondary"} className="text-xs font-medium">
+                    {internshipStatusLabel(derivedStatus)}
                   </Badge>
                 </div>
 
@@ -666,7 +681,11 @@ export function Dashboard() {
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-sm sm:text-base font-semibold text-foreground">
-                {internship.certificate_code ? "Released" : allRequiredApproved ? "Eligible" : "Locked"}
+                {internship.certificate_code
+                  ? "Released"
+                  : allRequiredApproved
+                    ? "Pending Admin Approval"
+                    : "Locked"}
               </span>
             </div>
             <div className="text-[11px] text-muted-foreground mt-3 truncate">

@@ -106,6 +106,56 @@ export function getTasksForSlug(slug: string | undefined | null, duration?: stri
   return DOMAIN_TASKS[slug as DomainSlug] ?? [];
 }
 
+/**
+ * Derive the status shown for an internship from real required-task completion.
+ *
+ * The stored `internships.status` column is maintained by a database trigger.
+ * Some deployed trigger versions compute the required task count from duration
+ * alone (for example 3 tasks for every 1-month internship), while the portal
+ * computes a domain-aware count (Full Stack / AI 1 Month = 5). That mismatch can
+ * leave a row marked `completed` while only 4 of 5 required tasks are approved.
+ *
+ * Never trust a stored `completed` status on its own: completion is only shown
+ * when every required task is approved and nothing is still waiting for review.
+ * `cancelled` and un-approved `pending` applications keep their state so the
+ * admin workflow is unchanged.
+ */
+export function deriveInternshipStatus(
+  storedStatus: string | null | undefined,
+  approvedTaskCount: number,
+  requiredTaskCount: number,
+  pendingReviewCount = 0,
+): string {
+  const stored = (storedStatus ?? "").trim().toLowerCase();
+
+  // Administrative cancellation always wins.
+  if (stored === "cancelled") return "cancelled";
+
+  // A known requirement, fully approved, with no outstanding review.
+  if (
+    requiredTaskCount > 0 &&
+    approvedTaskCount >= requiredTaskCount &&
+    pendingReviewCount === 0
+  ) {
+    return "completed";
+  }
+
+  // Applications that have not been approved yet keep their pending state.
+  if (stored === "pending") return "pending";
+
+  // Anything else that is not genuinely complete is in progress.
+  if (stored === "active" || stored === "completed") return "active";
+
+  return stored || "active";
+}
+
+/** User-facing label for a derived internship status. */
+export function internshipStatusLabel(status: string): string {
+  if (status === "active") return "In Progress";
+  if (!status) return "Unknown";
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 const FULLSTACK_TASKS_1M: TaskDef[] = [
   LINKEDIN_TASK,
   task(2, "Portfolio Website", "Build a responsive, professional portfolio website showcasing your skills, projects, and contact information. Use HTML, CSS, and JavaScript (or a framework). The site must include a navbar, hero section, about section, projects gallery, skills section, and a contact form with validation. Deliverables: GitHub repository, live deployment URL, and a brief README explaining your approach."),

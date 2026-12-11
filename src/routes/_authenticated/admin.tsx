@@ -158,6 +158,7 @@ import {
   viewOfferLetterFromStorage,
 } from "@/lib/pdf";
 import { sendOfferLetterEmail, sendCertificateEmail } from "@/routes/-email.serverfn";
+import { deriveInternshipStatus, internshipStatusLabel } from "@/lib/tasks";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: ({ context }) => {
@@ -1058,15 +1059,6 @@ function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 
-  const approvedCountByInternship = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const sub of submissions) {
-      if (sub.status !== "approved") continue;
-      map.set(sub.internship_id, (map.get(sub.internship_id) ?? 0) + 1);
-    }
-    return map;
-  }, [submissions]);
-
   function getRequiredTaskCount(
     domainSlug: string | undefined | null,
     duration: string | undefined | null,
@@ -1089,21 +1081,70 @@ function AdminPage() {
     return map;
   }, [internships]);
 
+  /**
+   * Approved / pending counts restricted to the task numbers that are actually
+   * required for that internship (1..required). Approved rows for out-of-range
+   * task numbers must never inflate completion or the displayed progress.
+   */
+  const approvedRequiredCountByInternship = useMemo(() => {
+    const tasksById = new Map<string, Set<number>>();
+    for (const sub of submissions) {
+      if (sub.status !== "approved") continue;
+      const required = requiredCountByInternship.get(sub.internship_id) ?? 0;
+      if (required > 0 && sub.task_no >= 1 && sub.task_no <= required) {
+        const seen = tasksById.get(sub.internship_id) ?? new Set<number>();
+        seen.add(sub.task_no);
+        tasksById.set(sub.internship_id, seen);
+      }
+    }
+    const map = new Map<string, number>();
+    for (const [id, seen] of tasksById) map.set(id, seen.size);
+    return map;
+  }, [submissions, requiredCountByInternship]);
+
+  const pendingRequiredCountByInternship = useMemo(() => {
+    const tasksById = new Map<string, Set<number>>();
+    for (const sub of submissions) {
+      if (sub.status !== "pending" && sub.status !== "pending_review") continue;
+      const required = requiredCountByInternship.get(sub.internship_id) ?? 0;
+      if (required > 0 && sub.task_no >= 1 && sub.task_no <= required) {
+        const seen = tasksById.get(sub.internship_id) ?? new Set<number>();
+        seen.add(sub.task_no);
+        tasksById.set(sub.internship_id, seen);
+      }
+    }
+    const map = new Map<string, number>();
+    for (const [id, seen] of tasksById) map.set(id, seen.size);
+    return map;
+  }, [submissions, requiredCountByInternship]);
+
+  /** Status derived from real task completion, never from a stale stored row. */
+  const displayStatusByInternship = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const i of internships) {
+      map.set(
+        i.id,
+        deriveInternshipStatus(
+          i.status,
+          approvedRequiredCountByInternship.get(i.id) ?? 0,
+          requiredCountByInternship.get(i.id) ?? 0,
+          pendingRequiredCountByInternship.get(i.id) ?? 0,
+        ),
+      );
+    }
+    return map;
+  }, [
+    internships,
+    approvedRequiredCountByInternship,
+    requiredCountByInternship,
+    pendingRequiredCountByInternship,
+  ]);
+
   const internshipByStudent = useMemo(() => {
     const map = new Map<string, any>();
     for (const internship of internships) map.set(internship.student_id, internship);
     return map;
   }, [internships]);
-
-  const approvedCountByStudent = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const sub of submissions) {
-      if (sub.status !== "approved") continue;
-      const studentId = sub.internship?.student_id;
-      if (studentId) map.set(studentId, (map.get(studentId) ?? 0) + 1);
-    }
-    return map;
-  }, [submissions]);
 
   const debouncedSearch = useDebouncedValue(searchTerm.trim(), 250);
 
@@ -1133,16 +1174,33 @@ function AdminPage() {
           (s.internship?.internship_code ?? "").toLowerCase().includes(q) ||
           (s.resolvedDomain ?? "").toLowerCase().includes(q) ||
           (s.internship?.duration ?? "").toLowerCase().includes(q) ||
-          (s.internship?.status ?? "").toLowerCase().includes(q),
+          (s.internship?.status ?? "").toLowerCase().includes(q) ||
+          (s.internship ? displayStatusByInternship.get(s.internship.id) ?? "" : "")
+            .toLowerCase()
+            .includes(q),
       );
     }
     if (filterDomain !== "all") list = list.filter((s) => s.internship?.domain_id === filterDomain);
     if (filterStatus !== "all")
-      list = list.filter((s) => (s.internship?.status ?? "none") === filterStatus);
+      list = list.filter(
+        (s) =>
+          (s.internship
+            ? displayStatusByInternship.get(s.internship.id) ?? s.internship.status
+            : "none") === filterStatus,
+      );
     if (filterDuration !== "all")
       list = list.filter((s) => (s.internship?.duration ?? "") === filterDuration);
     return list;
-  }, [profiles, internships, domains, debouncedSearch, filterDomain, filterStatus, filterDuration]);
+  }, [
+    profiles,
+    internships,
+    domains,
+    debouncedSearch,
+    filterDomain,
+    filterStatus,
+    filterDuration,
+    displayStatusByInternship,
+  ]);
 
   const profilesInRange = useMemo(
     () => filterByDate(profiles, (row) => row.created_at, dateRange),
@@ -1151,6 +1209,16 @@ function AdminPage() {
   const internshipsInRange = useMemo(
     () => filterByDate(internships, (row) => row.created_at, dateRange),
     [internships, dateRange],
+  );
+  // Analytics aggregate on the same derived status the tables show, so a stale
+  // stored "completed" row cannot inflate the completion funnel/KPIs either.
+  const internshipsInRangeWithDerivedStatus = useMemo(
+    () =>
+      internshipsInRange.map((i) => ({
+        ...i,
+        status: displayStatusByInternship.get(i.id) ?? i.status,
+      })),
+    [internshipsInRange, displayStatusByInternship],
   );
   const submissionsInRange = useMemo(
     () => filterByDate(submissions, (row) => row.submitted_at, dateRange),
@@ -1179,9 +1247,15 @@ function AdminPage() {
   const pendingSubsInRange = submissionsInRange.filter(
     (s) => s.status === "pending" || s.status === "pending_review" || s.status === "resubmit",
   );
-  const activeCount = internshipsInRange.filter((i) => i.status === "active").length;
-  const completedCount = internshipsInRange.filter((i) => i.status === "completed").length;
-  const pendingApps = internshipsInRange.filter((i) => i.status === "pending").length;
+  const activeCount = internshipsInRange.filter(
+    (i) => (displayStatusByInternship.get(i.id) ?? i.status) === "active",
+  ).length;
+  const completedCount = internshipsInRange.filter(
+    (i) => (displayStatusByInternship.get(i.id) ?? i.status) === "completed",
+  ).length;
+  const pendingApps = internshipsInRange.filter(
+    (i) => (displayStatusByInternship.get(i.id) ?? i.status) === "pending",
+  ).length;
   const pendingProjectSubs = projectSubmissions.filter((s) => s.status === "pending");
   const pendingProjectSubsInRange = projectSubmissionsInRange.filter((s) => s.status === "pending");
   const certsIssued = filterByDate(
@@ -1225,17 +1299,18 @@ function AdminPage() {
   );
 
   const completionData = useMemo(() => {
-    const c = internshipsInRange.filter((i) => i.status === "completed").length;
-    const a = internshipsInRange.filter((i) => i.status === "active").length;
-    const p = internshipsInRange.filter((i) => i.status === "pending").length;
-    const x = internshipsInRange.filter((i) => i.status === "cancelled").length;
+    const statusOf = (i: any) => displayStatusByInternship.get(i.id) ?? i.status;
+    const c = internshipsInRange.filter((i) => statusOf(i) === "completed").length;
+    const a = internshipsInRange.filter((i) => statusOf(i) === "active").length;
+    const p = internshipsInRange.filter((i) => statusOf(i) === "pending").length;
+    const x = internshipsInRange.filter((i) => statusOf(i) === "cancelled").length;
     return [
       { name: "Completed", value: c, color: "#2563eb" },
       { name: "In Progress", value: a, color: "#0891b2" },
       { name: "Dropped", value: x, color: "#d97706" },
       { name: "Pending", value: p, color: "#dc2626" },
     ];
-  }, [internshipsInRange]);
+  }, [internshipsInRange, displayStatusByInternship]);
 
   const domainData = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -1265,8 +1340,12 @@ function AdminPage() {
   );
 
   const offerRows = useMemo(
-    () => internships.filter((i) => i.status === "active" || i.status === "completed"),
-    [internships],
+    () =>
+      internships.filter((i) => {
+        const status = displayStatusByInternship.get(i.id) ?? i.status;
+        return status === "active" || status === "completed";
+      }),
+    [internships, displayStatusByInternship],
   );
   const issuedCertificates = useMemo(
     () => internships.filter((i) => i.certificate_code),
@@ -3008,15 +3087,16 @@ function AdminPage() {
                                 {recentInterns.map((intern) => {
                                   const student = intern.student;
                                   const approved =
-                                    approvedCountByStudent.get(intern.student_id) ?? 0;
-                                  const required = getRequiredTaskCount(
-                                    intern.domain?.slug,
-                                    intern.duration,
-                                  );
+                                    approvedRequiredCountByInternship.get(intern.id) ?? 0;
+                                  const required =
+                                    requiredCountByInternship.get(intern.id) ??
+                                    getRequiredTaskCount(intern.domain?.slug, intern.duration);
                                   const progress =
                                     required > 0
                                       ? Math.min(100, Math.round((approved / required) * 100))
                                       : 0;
+                                  const displayStatus =
+                                    displayStatusByInternship.get(intern.id) ?? intern.status;
                                   return (
                                     <tr
                                       key={intern.id}
@@ -3049,7 +3129,10 @@ function AdminPage() {
                                         {intern.duration ?? "—"}
                                       </td>
                                       <td className="px-4 py-3">
-                                        <StatusBadge status={intern.status} />
+                                        <StatusBadge
+                                          status={displayStatus}
+                                          label={internshipStatusLabel(displayStatus)}
+                                        />
                                       </td>
                                       <td className="px-4 py-3">
                                         <div className="flex items-center gap-2">
@@ -3134,7 +3217,7 @@ function AdminPage() {
                         >
                           <option value="all">All Status</option>
                           <option value="pending">Pending</option>
-                          <option value="active">Active</option>
+                          <option value="active">In Progress</option>
                           <option value="completed">Completed</option>
                           <option value="cancelled">Cancelled</option>
                         </select>
@@ -3207,29 +3290,11 @@ function AdminPage() {
                             <tbody>
                               {studentsPaged.paged.map((s) => {
                                 const i = s.internship;
-                                const ta = approvedCountByStudent.get(s.id) ?? 0;
-                                const isDurationAwareAdmin =
-                                  i?.domain?.slug === "artificial-intelligence" ||
-                                  i?.domain?.slug === "full-stack";
-                                const tt = isDurationAwareAdmin
-                                  ? i?.domain?.slug === "artificial-intelligence"
-                                    ? i?.duration === "1 Month"
-                                      ? 5
-                                      : i?.duration === "2 Months"
-                                        ? 7
-                                        : 10
-                                    : i?.duration === "1 Month"
-                                      ? 5
-                                      : i?.duration === "2 Months"
-                                        ? 7
-                                        : 10
-                                  : i?.duration === "1 Month"
-                                    ? 3
-                                    : i?.duration === "2 Months"
-                                      ? 4
-                                      : i?.duration === "3 Months"
-                                        ? 5
-                                        : 0;
+                                const ta = i ? approvedRequiredCountByInternship.get(i.id) ?? 0 : 0;
+                                const tt = i ? requiredCountByInternship.get(i.id) ?? 0 : 0;
+                                const displayStatus = i
+                                  ? displayStatusByInternship.get(i.id) ?? i.status
+                                  : "none";
                                 const pr = tt > 0 ? Math.round((ta / tt) * 100) : 0;
                                 return (
                                   <tr
@@ -3267,9 +3332,9 @@ function AdminPage() {
                                     <td className="py-3 px-3">
                                       {i ? (
                                         <span
-                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${STATUS_COLORS[i.status] ?? ""}`}
+                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${STATUS_COLORS[displayStatus] ?? ""}`}
                                         >
-                                          {i.status}
+                                          {internshipStatusLabel(displayStatus)}
                                         </span>
                                       ) : (
                                         <span className="text-xs text-(--admin-text-muted)">
@@ -3429,9 +3494,9 @@ function AdminPage() {
                                                       Status:
                                                     </span>{" "}
                                                     <span
-                                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ml-1 ${STATUS_COLORS[i?.status] ?? ""}`}
+                                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ml-1 ${STATUS_COLORS[displayStatus] ?? ""}`}
                                                     >
-                                                      {i?.status ?? "-"}
+                                                      {i ? internshipStatusLabel(displayStatus) : "-"}
                                                     </span>
                                                   </div>
                                                   <div>
@@ -3592,7 +3657,10 @@ function AdminPage() {
                               </tr>
                             </thead>
                             <tbody>
-                              {applicationsPaged.paged.map((i) => (
+                              {applicationsPaged.paged.map((i) => {
+                                const displayStatus =
+                                  displayStatusByInternship.get(i.id) ?? i.status;
+                                return (
                                 <tr
                                   key={i.id}
                                   className="border-b border-(--admin-card-border) hover:bg-(--admin-table-hover)"
@@ -3616,9 +3684,9 @@ function AdminPage() {
                                   </td>
                                   <td className="py-3 px-3">
                                     <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${STATUS_COLORS[i.status] ?? ""}`}
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${STATUS_COLORS[displayStatus] ?? ""}`}
                                     >
-                                      {i.status}
+                                      {internshipStatusLabel(displayStatus)}
                                     </span>
                                   </td>
                                   <td className="py-3 px-3 space-x-1">
@@ -3646,7 +3714,8 @@ function AdminPage() {
                                     )}
                                   </td>
                                 </tr>
-                              ))}
+                                );
+                              })}
                               {applicationsPaged.total === 0 && (
                                 <tr>
                                   <td
@@ -4250,7 +4319,7 @@ function AdminPage() {
                                 {internships
                                   .filter((i) => i.certificate_status === "revoked")
                                   .map((i) => {
-                                    const ta = approvedCountByInternship.get(i.id) ?? 0;
+                                    const ta = approvedRequiredCountByInternship.get(i.id) ?? 0;
                                     const required = requiredCountByInternship.get(i.id) ?? 5;
                                     const canReissue = ta >= required;
                                     return (
@@ -4308,7 +4377,7 @@ function AdminPage() {
                       {internships.filter((i) => {
                         if (i.certificate_code) return false;
                         if (i.certificate_status === "revoked") return false;
-                        const approved = approvedCountByInternship.get(i.id) ?? 0;
+                        const approved = approvedRequiredCountByInternship.get(i.id) ?? 0;
                         const required = requiredCountByInternship.get(i.id) ?? 5;
                         return approved >= required;
                       }).length > 0 && (
@@ -4320,12 +4389,12 @@ function AdminPage() {
                             .filter((i) => {
                               if (i.certificate_code) return false;
                               if (i.certificate_status === "revoked") return false;
-                              const approved = approvedCountByInternship.get(i.id) ?? 0;
+                              const approved = approvedRequiredCountByInternship.get(i.id) ?? 0;
                               const required = requiredCountByInternship.get(i.id) ?? 5;
                               return approved >= required;
                             })
                             .map((i) => {
-                              const ta = approvedCountByInternship.get(i.id) ?? 0;
+                              const ta = approvedRequiredCountByInternship.get(i.id) ?? 0;
                               const required = requiredCountByInternship.get(i.id) ?? 5;
                               return (
                                 <div
@@ -4779,7 +4848,7 @@ function AdminPage() {
                   {activeSection === "analytics" && (
                     <AnalyticsOverviewSection
                       profiles={profilesInRange}
-                      internships={internshipsInRange}
+                      internships={internshipsInRangeWithDerivedStatus}
                       submissions={submissionsInRange}
                       projectSubmissions={projectSubmissionsInRange}
                       countryGroups={countryGroups}
