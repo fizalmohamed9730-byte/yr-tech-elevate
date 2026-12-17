@@ -8,11 +8,21 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Eye, EyeOff, Mail, AlertTriangle, KeyRound } from "lucide-react";
+import { Loader2, Eye, EyeOff, Mail, AlertTriangle } from "lucide-react";
 import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
+import {
+  classifyRecoveryError,
+  mergeAuthParams,
+  readAuthUrlParams,
+  requestPasswordReset,
+} from "@/lib/password-reset";
 
 const SIGN_IN_TIMEOUT = 15000;
+
+// Captured at module evaluation, before Supabase's detectSessionInUrl consumes
+// a recovery fragment. Used only to decide where to route the browser.
+const initialAuthParams = readAuthUrlParams();
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -161,10 +171,6 @@ function AuthPage() {
   const [resending, setResending] = useState(false);
   const [signUpSuccess, setSignUpSuccess] = useState(false);
   const [signUpEmail, setSignUpEmail] = useState("");
-  const [recoveryMode, setRecoveryMode] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [domainsError, setDomainsError] = useState<string | null>(null);
   const [loadingDomains, setLoadingDomains] = useState(true);
   const [countrySearch, setCountrySearch] = useState("");
@@ -252,41 +258,58 @@ function AuthPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Password-recovery links from older emails land on /auth. Hand them (and
+  // any GoTrue error parameters) to the dedicated /reset-password route, which
+  // owns all recovery-token handling. Tokens are never parsed or stored here.
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY" && !recoveryModeActive.current) {
-        recoveryModeActive.current = true;
-        setRecoveryMode(true);
-        toast.success("You can now set a new password.");
-      }
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
+    let cancelled = false;
 
-  useEffect(() => {
-    try {
-      const hash = window.location.hash.replace(/^#/, "");
-      const params = new URLSearchParams(hash);
-      const type = params.get("type") ?? new URLSearchParams(window.location.search).get("type");
-      const accessToken = params.get("access_token");
-      const refreshToken = params.get("refresh_token");
-      if (type === "recovery" && accessToken && refreshToken && !recoveryModeActive.current) {
-        recoveryModeActive.current = true;
-        supabase.auth
-          .setSession({ access_token: accessToken, refresh_token: refreshToken })
-          .then(({ error }) => {
-            if (error) {
-              recoveryModeActive.current = false;
-              toast.error(error.message);
-            } else {
-              setRecoveryMode(true);
-              window.history.replaceState({}, document.title, window.location.pathname);
-            }
-          });
-      }
-    } catch {
-      // ignore malformed hashes
+    const params = mergeAuthParams(initialAuthParams, readAuthUrlParams());
+    const incomingError = classifyRecoveryError(params);
+    const looksLikeRecovery = params.get("type") === "recovery";
+
+    const goToResetPassword = (search: {
+      error?: string;
+      error_code?: string;
+      error_description?: string;
+    }) => {
+      if (cancelled) return;
+      recoveryModeActive.current = true;
+      navigate({ to: "/reset-password", search, replace: true });
+    };
+
+    if (incomingError) {
+      const search: { error?: string; error_code?: string; error_description?: string } = {};
+      const error = params.get("error");
+      const errorCode = params.get("error_code");
+      const errorDescription = params.get("error_description");
+      if (error) search.error = error;
+      if (errorCode) search.error_code = errorCode;
+      if (errorDescription) search.error_description = errorDescription;
+      goToResetPassword(search);
+      return () => {
+        cancelled = true;
+      };
     }
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") goToResetPassword({});
+    });
+
+    if (looksLikeRecovery) {
+      // Let detectSessionInUrl finish before the URL is replaced, otherwise the
+      // fragment token would be discarded before Supabase can verify it.
+      recoveryModeActive.current = true;
+      supabase.auth
+        .getSession()
+        .catch(() => null)
+        .then(() => goToResetPassword({}));
+    }
+
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -393,16 +416,11 @@ function AuthPage() {
     const rawEmail = (document.getElementById("si-email") as HTMLInputElement)?.value;
     const email = rawEmail?.trim().toLowerCase();
     if (!email) return toast.error("Enter your email first.");
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth`,
-      });
-      if (error) return toast.error(error.message);
-      toast.success("Password reset link sent to your email.");
-    } catch (err: any) {
-      toast.error("Unable to connect to server. Check your internet connection.");
-      console.error("[auth] forgot password exception:", err);
-    }
+
+    // Canonical redirect target + generic copy (no account enumeration).
+    const result = await requestPasswordReset(email);
+    if (result.ok) toast.success(result.message);
+    else toast.error(result.message);
   }
 
   async function handleSignIn(e: React.FormEvent<HTMLFormElement>) {
@@ -615,86 +633,6 @@ function AuthPage() {
       console.error("[auth] signUp exception:", err);
       toast.error("Unable to connect to server. Check your internet connection.");
     }
-  }
-
-  async function handleRecoverySubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (newPassword.length < 6) return toast.error("Password must be at least 6 characters.");
-    if (newPassword !== confirmNewPassword) return toast.error("Passwords do not match.");
-    setRecoveryBusy(true);
-    try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) return toast.error(error.message);
-      toast.success("Password updated! Please sign in with your new password.");
-      await supabase.auth.signOut();
-      setRecoveryMode(false);
-      setNewPassword("");
-      setConfirmNewPassword("");
-      navigate({ to: "/auth" });
-    } catch (err: any) {
-      toast.error("Unable to connect to server.");
-      console.error("[auth] recovery exception:", err);
-    } finally {
-      setRecoveryBusy(false);
-    }
-  }
-
-  if (recoveryMode) {
-    return (
-      <div className="container mx-auto max-w-md px-4 py-16">
-        <Card className="p-8">
-          <div className="text-center mb-6">
-            <div className="flex justify-center mb-3">
-              <KeyRound className="h-10 w-10 text-primary" />
-            </div>
-            <h1 className="text-2xl font-bold">Set a new password</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Choose a strong password for your account
-            </p>
-          </div>
-          <form onSubmit={handleRecoverySubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="npw">New password</Label>
-              <div className="relative">
-                <Input
-                  id="npw"
-                  type={showPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  className="pr-10"
-                  placeholder="At least 6 characters"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="cpw">Confirm new password</Label>
-              <Input
-                id="cpw"
-                type={showSignUpPassword ? "text" : "password"}
-                value={confirmNewPassword}
-                onChange={(e) => setConfirmNewPassword(e.target.value)}
-                required
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={recoveryBusy}
-              className="w-full bg-gradient-primary text-primary-foreground"
-            >
-              {recoveryBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
-            </Button>
-          </form>
-        </Card>
-      </div>
-    );
   }
 
   return (
