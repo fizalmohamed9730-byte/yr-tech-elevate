@@ -17,6 +17,13 @@ import { Footer } from "@/components/Footer";
 import { Toaster } from "@/components/ui/sonner";
 import { COMPANY } from "@/lib/company";
 import { ADSENSE_CLIENT, isAdBlockedPath } from "@/lib/ads";
+import {
+  applyPublicTheme,
+  clearPublicThemeScope,
+  isPublicSitePath,
+  readPublicThemeMode,
+  syncLegacyAppTheme,
+} from "@/lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -174,7 +181,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;if(d)document.documentElement.classList.add("dark");}catch(e){}})();`,
+            __html: `(function(){try{var p=location.pathname.split("?")[0].split("#")[0];var pub=p==="/"||p==="/about"||p==="/services"||p==="/internship"||p==="/projects"||p==="/resources"||p==="/faq"||p==="/careers"||p==="/contact"||p==="/privacy-policy"||p==="/terms-and-conditions"||p==="/terms"||p==="/refund-policy"||p.indexOf("/resources/")===0;var r=document.documentElement;if(pub){var m=localStorage.getItem("yr-public-theme");if(m!=="light"&&m!=="dark"&&m!=="system")m="dark";var d=m==="system"?window.matchMedia("(prefers-color-scheme: dark)").matches:m==="dark";r.classList.remove("dark");r.dataset.yrTheme=d?"dark":"light";r.dataset.yrThemeMode=m;r.style.colorScheme=d?"dark":"light";}else{var t=localStorage.getItem("theme");var k=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;if(k)r.classList.add("dark");}}catch(e){}})();`,
           }}
         />
         <HeadContent />
@@ -195,6 +202,19 @@ function RootComponent() {
   // The admin console renders its own chrome (sidebar, header, footer-free main).
   // Hiding the marketing header/footer here keeps /admin a focused workspace.
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  // Public marketing pages use the isolated public theme and public chrome.
+  // Authenticated areas and auth/registration screens keep the original
+  // theme mechanism and header/footer untouched.
+  const isPublicRoute = isPublicSitePath(pathname);
+
+  useEffect(() => {
+    if (isPublicRoute) {
+      applyPublicTheme(readPublicThemeMode());
+    } else {
+      clearPublicThemeScope();
+      syncLegacyAppTheme();
+    }
+  }, [isPublicRoute]);
 
   useEffect(() => {
     if (!isAdBlockedPath(pathname, hash)) return;
@@ -245,14 +265,25 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex min-h-screen flex-col">
-        {!isAdminRoute && <Header />}
-        <main className="flex-1">
-          <Outlet />
-        </main>
-        {!isAdminRoute && <Footer />}
-        <Toaster />
-      </div>
+      {isPublicRoute ? (
+        <div className="yr-public flex min-h-screen flex-col">
+          <Header variant="public" />
+          <main className="flex-1">
+            <Outlet />
+          </main>
+          <Footer variant="public" />
+          <Toaster />
+        </div>
+      ) : (
+        <div className="flex min-h-screen flex-col">
+          {!isAdminRoute && <Header variant="app" />}
+          <main className="flex-1">
+            <Outlet />
+          </main>
+          {!isAdminRoute && <Footer variant="app" />}
+          <Toaster />
+        </div>
+      )}
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,658 @@
+/* ==========================================================================
+ * YR NOVATECH — Homepage hero + restrained cinematic orb scene
+ * ========================================================================== */
+
+.yr-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--yr-hero-bg);
+  color: var(--yr-hero-fg);
+  border-bottom: 1px solid var(--yr-border);
+}
+
+/* Home uses a fixed header over the hero, so the top padding keeps the
+   eyebrow clear of the header bar at every breakpoint. */
+.yr-hero__inner {
+  position: relative;
+  z-index: 1;
+  padding-block: 6rem 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .yr-hero__inner {
+    padding-block: 6.5rem 3.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .yr-hero__inner {
+    padding-block: 6.75rem 3.25rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .yr-hero__inner {
+    padding-bottom: 2rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .yr-hero__inner {
+    padding-block: 7rem 3.5rem;
+  }
+}
+
+/* Backdrop layers ---------------------------------------------------------- */
+
+.yr-hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.yr-hero__aurora {
+  position: absolute;
+  display: none;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.yr-hero__aurora--a {
+  top: -20rem;
+  right: -13rem;
+  width: 42rem;
+  height: 42rem;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in oklab, var(--yr-accent) 30%, transparent) 0%,
+    transparent 68%
+  );
+  filter: blur(56px);
+  opacity: 0.5;
+}
+
+@media (min-width: 768px) {
+  .yr-hero__aurora {
+    display: block;
+  }
+}
+
+.yr-hero__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--yr-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--yr-grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 56% 44%, #000 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 72% 68% at 56% 44%, #000 18%, transparent 76%);
+}
+
+.yr-hero__particles {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .yr-hero__particles {
+    display: block;
+  }
+}
+
+.yr-hero-particle {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--yr-particle);
+  opacity: 0.45;
+  animation-name: yr-float-particle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.yr-hero__vignette {
+  position: absolute;
+  inset: 0;
+  background: var(--yr-vignette);
+}
+
+/* Hero copy ---------------------------------------------------------------- */
+
+.yr-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--yr-hero-fg) 14%, transparent);
+  background: color-mix(in oklab, var(--yr-hero-fg) 5%, transparent);
+  color: var(--yr-hero-muted);
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.yr-hero-eyebrow__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--yr-accent-2);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--yr-accent-2) 18%, transparent);
+}
+
+.yr-hero-title {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--yr-hero-fg);
+}
+
+@media (min-width: 640px) {
+  .yr-hero-title {
+    font-size: 2.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .yr-hero-title {
+    font-size: clamp(2.75rem, 4.6vw, 3.25rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .yr-hero-title {
+    font-size: clamp(3.25rem, 2.8vw + 1.5rem, 4rem);
+  }
+}
+
+.yr-hero-line {
+  display: block;
+}
+
+.yr-hero-line--accent {
+  color: var(--yr-accent-2);
+}
+
+.yr-hero-tagline {
+  margin-top: 1.25rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: clamp(1.375rem, 1.7vw + 0.25rem, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--yr-hero-fg);
+  text-wrap: balance;
+}
+
+.yr-hero-desc {
+  max-width: 34rem;
+  margin-top: 0.8rem;
+  font-size: clamp(1rem, 1.05vw, 1.0625rem);
+  line-height: 1.68;
+  color: var(--yr-hero-muted);
+  text-wrap: pretty;
+}
+
+.yr-hero-facts {
+  border-top: 1px solid color-mix(in oklab, var(--yr-hero-fg) 14%, transparent);
+  padding-top: 1.25rem;
+}
+
+.yr-hero-fact__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
+  color: var(--yr-hero-muted);
+}
+
+.yr-hero-fact__label svg {
+  flex-shrink: 0;
+  color: var(--yr-accent-2);
+}
+
+.yr-hero-fact__value {
+  margin-top: 0.25rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--yr-hero-fg);
+}
+
+/* Entrance animation ------------------------------------------------------- */
+
+.yr-rise {
+  animation: yr-rise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Cinematic orb scene ------------------------------------------------------ */
+
+.yr-hero-visual {
+  display: flex;
+  justify-content: center;
+}
+
+.yr-hero-scene {
+  --yr-px: 0;
+  --yr-py: 0;
+  position: relative;
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  aspect-ratio: 1 / 1;
+}
+
+@media (min-width: 640px) {
+  .yr-hero-scene {
+    width: min(100%, 24rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .yr-hero-scene {
+    width: min(100%, 26.5rem);
+  }
+}
+
+@media (min-width: 1280px) {
+  .yr-hero-scene {
+    width: min(100%, 27.5rem);
+  }
+}
+
+.yr-hero-scene__halo {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 46%,
+    color-mix(in oklab, var(--yr-accent) 34%, transparent) 0%,
+    color-mix(in oklab, var(--yr-accent-3) 18%, transparent) 40%,
+    transparent 70%
+  );
+  filter: blur(38px);
+  opacity: 0.7;
+  animation: yr-halo 12s ease-in-out infinite alternate;
+}
+
+.yr-hero-scene__stage {
+  position: absolute;
+  inset: 5%;
+  transform-style: preserve-3d;
+  transform: perspective(1200px) rotateX(calc(var(--yr-py) * -7deg))
+    rotateY(calc(var(--yr-px) * 9deg));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Orbital rings */
+.yr-hero-scene__ring {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  z-index: 1;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  pointer-events: none;
+}
+
+.yr-hero-scene__ring--outer {
+  width: 98%;
+  aspect-ratio: 1 / 1;
+  border: 1.5px dashed color-mix(in oklab, var(--yr-accent-2) 32%, transparent);
+  animation: yr-ring-outer 42s linear infinite;
+}
+
+.yr-hero-scene__ring--mid {
+  width: 78%;
+  aspect-ratio: 1 / 1;
+  border-color: color-mix(in oklab, var(--yr-accent) 42%, transparent);
+  animation: yr-ring-mid 28s linear infinite;
+}
+
+.yr-hero-scene__ring--mid::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--yr-accent-2);
+}
+
+.yr-hero-scene__ring--inner {
+  width: 64%;
+  aspect-ratio: 1 / 1;
+  border-color: color-mix(in oklab, var(--yr-accent-3) 34%, transparent);
+  animation: yr-ring-inner 20s linear infinite;
+}
+
+.yr-hero-scene__ring--inner::before {
+  content: "";
+  position: absolute;
+  bottom: 8%;
+  right: 14%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: oklch(0.95 0.09 290);
+}
+
+/* Central orb */
+.yr-hero-scene__orb {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  z-index: 2;
+  width: 51%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, var(--yr-orb-glint) 0%, transparent 22%),
+    radial-gradient(
+      circle at 50% 50%,
+      var(--yr-orb-core) 0%,
+      var(--yr-orb-mid) 42%,
+      var(--yr-orb-edge) 74%,
+      var(--yr-orb-deep) 100%
+    );
+  box-shadow:
+    inset -20px -24px 48px var(--yr-orb-shadow),
+    inset 14px 16px 34px var(--yr-orb-rim),
+    0 34px 64px -24px var(--yr-orb-drop),
+    0 0 44px -12px color-mix(in oklab, var(--yr-accent) 48%, transparent);
+  animation: yr-orb-float 8s ease-in-out infinite;
+  overflow: hidden;
+}
+
+.yr-hero-scene__orb-lat {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid oklch(1 0 0 / 18%);
+}
+
+.yr-hero-scene__orb-lat--one {
+  left: 9%;
+  right: 9%;
+  top: 21%;
+  height: 13%;
+  transform: rotate(-6deg);
+}
+
+.yr-hero-scene__orb-lat--two {
+  left: 0.5%;
+  right: 0.5%;
+  top: 43%;
+  height: 15%;
+  transform: rotate(2deg);
+}
+
+.yr-hero-scene__orb-lat--three {
+  left: 10%;
+  right: 10%;
+  top: 67%;
+  height: 12%;
+  transform: rotate(6deg);
+}
+
+.yr-hero-scene__orb-core {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 46%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    oklch(0.94 0.13 215 / 52%) 0%,
+    oklch(0.72 0.18 250 / 24%) 42%,
+    transparent 72%
+  );
+  filter: blur(9px);
+  animation: yr-core-pulse 6s ease-in-out infinite;
+}
+
+.yr-hero-scene__orb-shine {
+  position: absolute;
+  left: 16%;
+  top: 9%;
+  width: 36%;
+  height: 20%;
+  border-radius: 50%;
+  transform: rotate(-26deg);
+  background: radial-gradient(ellipse at center, oklch(1 0 0 / 56%) 0%, transparent 70%);
+  filter: blur(6px);
+}
+
+/* Platform */
+.yr-hero-scene__platform {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  z-index: 1;
+  width: 62%;
+  height: 13%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in oklab, var(--yr-accent) 38%, transparent) 0%,
+    color-mix(in oklab, var(--yr-accent-2) 14%, transparent) 44%,
+    transparent 72%
+  );
+  filter: blur(11px);
+  opacity: 0.75;
+}
+
+.yr-hero-scene__platform::after {
+  content: "";
+  position: absolute;
+  inset: 30% 9%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--yr-accent-2) 36%, transparent);
+}
+
+/* Floating company chips --------------------------------------------------- */
+
+.yr-hero-chip {
+  --depth: 10px;
+  position: absolute;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.66rem 0.34rem 0.34rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--yr-hero-fg) 14%, transparent);
+  background: color-mix(in oklab, var(--yr-surface) 92%, transparent);
+  color: var(--yr-text);
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  box-shadow:
+    0 14px 28px -18px oklch(0.06 0.03 265 / 62%),
+    inset 0 1px 0 oklch(1 0 0 / 8%);
+  animation: yr-chip-float 8s ease-in-out infinite;
+}
+
+@media (min-width: 768px) {
+  .yr-hero-chip {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 1280px) {
+  .yr-hero-chip {
+    gap: 0.4rem;
+    padding: 0.4rem 0.74rem 0.4rem 0.38rem;
+    font-size: 0.8125rem;
+  }
+}
+
+.yr-hero-chip__icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--yr-action-from), var(--yr-action-to));
+  color: #fff;
+}
+
+/* Positioned around the orbit: two across the top, two flanking the orb
+   (extending slightly outside the scene box) and one centred below. */
+.yr-hero-chip--web {
+  --depth: 12px;
+  top: 0;
+  left: 0;
+  animation-delay: 0s;
+}
+
+.yr-hero-chip--software {
+  --depth: 10px;
+  top: 1%;
+  right: 0;
+  animation-delay: -2.1s;
+}
+
+.yr-hero-chip--digital {
+  --depth: 14px;
+  top: 50%;
+  left: -6%;
+  animation-delay: -1.3s;
+}
+
+.yr-hero-chip--internship {
+  --depth: 12px;
+  top: 48%;
+  right: -6%;
+  animation-delay: -5.2s;
+}
+
+.yr-hero-chip--msme {
+  --depth: 10px;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  animation-delay: -3.7s;
+}
+
+/* Keyframes ---------------------------------------------------------------- */
+
+@keyframes yr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes yr-float-particle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(6px, -18px, 0) scale(1.15);
+    opacity: 0.55;
+  }
+}
+
+@keyframes yr-halo {
+  from {
+    opacity: 0.56;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 0.76;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes yr-orb-float {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) translateY(0);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(-8px);
+  }
+}
+
+@keyframes yr-core-pulse {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  50% {
+    opacity: 0.86;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@keyframes yr-ring-outer {
+  from {
+    transform: translate(-50%, -50%) rotateX(74deg) rotateZ(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotateX(74deg) rotateZ(360deg);
+  }
+}
+
+@keyframes yr-ring-mid {
+  from {
+    transform: translate(-50%, -50%) rotateX(68deg) rotateY(-12deg) rotateZ(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotateX(68deg) rotateY(-12deg) rotateZ(360deg);
+  }
+}
+
+@keyframes yr-ring-inner {
+  from {
+    transform: translate(-50%, -50%) rotateX(58deg) rotateY(16deg) rotateZ(360deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotateX(58deg) rotateY(16deg) rotateZ(0deg);
+  }
+}
+
+@keyframes yr-chip-float {
+  0%,
+  100% {
+    transform: translate3d(calc(var(--yr-px) * var(--depth)), calc(var(--yr-py) * var(--depth)), 0);
+  }
+  50% {
+    transform: translate3d(
+      calc(var(--yr-px) * var(--depth)),
+      calc(var(--yr-py) * var(--depth) - 5px),
+      0
+    );
+  }
+}

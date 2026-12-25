@@ -1,0 +1,865 @@
+/* ==========================================================================
+ * YR NOVATECH — Homepage sections, part 1
+ * Company intro · Services · Featured projects · Internship
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * Company intro
+ * -------------------------------------------------------------------------- */
+
+.yr-mini-card {
+  padding: 1.25rem 1.375rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 82%, transparent);
+  transition:
+    border-color 0.3s ease,
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.3s ease;
+}
+
+.yr-mini-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--yr-accent) 34%, var(--yr-border));
+  box-shadow: 0 16px 34px -26px oklch(0.1 0.04 265 / 45%);
+}
+
+.yr-mini-card__icon {
+  display: grid;
+  place-items: center;
+  width: var(--yr-icon-size);
+  height: var(--yr-icon-size);
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-mini-card__title {
+  margin-top: 0.9rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--yr-text);
+}
+
+.yr-mini-card__text {
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--yr-muted);
+}
+
+.yr-intro-visual {
+  position: relative;
+  padding-bottom: 3.6rem;
+}
+
+.yr-intro-frame {
+  position: relative;
+  aspect-ratio: 4 / 3.15;
+  overflow: hidden;
+  border-radius: var(--yr-radius-panel);
+  border: 1px solid var(--yr-border);
+  background: var(--yr-surface-2);
+  box-shadow: 0 28px 64px -36px oklch(0.06 0.03 265 / 62%);
+}
+
+.yr-intro-frame__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.02);
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.yr-intro-visual:hover .yr-intro-frame__img {
+  transform: scale(1.045);
+}
+
+.yr-intro-frame__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    oklch(0.08 0.03 265 / 0) 34%,
+    oklch(0.07 0.03 265 / 0.88) 100%
+  );
+}
+
+.yr-intro-frame__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(oklch(1 0 0 / 7%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 7%) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
+  mask-image: linear-gradient(180deg, #000, transparent 70%);
+  opacity: 0.7;
+  mix-blend-mode: overlay;
+}
+
+.yr-intro-frame__caption {
+  position: absolute;
+  left: 1.2rem;
+  right: 1.2rem;
+  bottom: 1.15rem;
+}
+
+.yr-intro-frame__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid oklch(1 0 0 / 20%);
+  background: oklch(0.08 0.03 265 / 55%);
+  color: oklch(0.95 0.02 240);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.yr-intro-frame__line {
+  max-width: 26rem;
+  margin-top: 0.55rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: oklch(0.98 0.005 250);
+}
+
+.yr-intro-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 96%, transparent);
+  box-shadow: 0 14px 30px -18px oklch(0.06 0.03 265 / 55%);
+}
+
+.yr-intro-badge__logo {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.yr-intro-badge__logo img {
+  width: 1.8rem;
+  height: 1.8rem;
+  object-fit: contain;
+}
+
+.yr-intro-partners {
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.95rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 96%, transparent);
+  box-shadow: 0 18px 40px -24px oklch(0.06 0.03 265 / 55%);
+}
+
+.yr-intro-partners__label {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yr-muted);
+  white-space: nowrap;
+}
+
+.yr-intro-partner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.7rem;
+  background: #fff;
+  box-shadow: 0 4px 12px -6px oklch(0 0 0 / 35%);
+  transition: transform 0.25s ease;
+}
+
+.yr-intro-partner:hover {
+  transform: translateY(-1px);
+}
+
+.yr-intro-partner img {
+  height: 1.4rem;
+  width: auto;
+  object-fit: contain;
+}
+
+@media (max-width: 380px) {
+  .yr-intro-partners {
+    justify-content: center;
+    gap: 1.25rem;
+  }
+
+  .yr-intro-partners__label {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Services showcase
+ * -------------------------------------------------------------------------- */
+
+.yr-service-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1.5rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 84%, transparent);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.yr-service-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--yr-accent) 36%, var(--yr-border));
+  box-shadow: 0 18px 40px -28px oklch(0.1 0.04 265 / 50%);
+}
+
+.yr-service-card--open {
+  border-color: color-mix(in oklab, var(--yr-accent) 46%, var(--yr-border));
+}
+
+/* Shared icon container: 44×44, tinted surface, accent icon */
+.yr-service-card__icon {
+  display: grid;
+  place-items: center;
+  width: var(--yr-icon-size);
+  height: var(--yr-icon-size);
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-service-card__expand,
+.yr-domain-card__expand {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 0.6rem;
+  border: 1px solid var(--yr-border);
+  color: var(--yr-muted);
+  transition:
+    border-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.yr-service-card--open .yr-service-card__expand,
+.yr-domain-card--open .yr-domain-card__expand {
+  border-color: color-mix(in oklab, var(--yr-accent) 42%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-service-card__tagline {
+  margin-top: 1.1rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--yr-accent);
+}
+
+.yr-service-card__title {
+  margin-top: 0.2rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--yr-text);
+}
+
+/* Heading-wrapped toggle button shared by service + internship cards */
+.yr-card-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.yr-card-toggle:focus-visible {
+  outline: 2px solid var(--yr-accent);
+  outline-offset: 4px;
+}
+
+.yr-service-card__summary {
+  margin-top: 0.6rem;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--yr-muted);
+}
+
+.yr-service-card__details,
+.yr-domain-card__details {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  transition: grid-template-rows 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.yr-service-card__details--open,
+.yr-domain-card__details--open {
+  grid-template-rows: 1fr;
+}
+
+.yr-service-card__details-inner,
+.yr-domain-card__details-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.yr-service-card__details-inner > :first-child,
+.yr-domain-card__details-inner > :first-child {
+  padding-top: 1rem;
+}
+
+.yr-service-card__details-inner > :last-child,
+.yr-domain-card__details-inner > :last-child {
+  padding-bottom: 1rem;
+}
+
+.yr-detail-label {
+  margin: 0;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--yr-accent);
+}
+
+.yr-service-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--yr-border);
+}
+
+/* --------------------------------------------------------------------------
+ * Featured projects
+ * -------------------------------------------------------------------------- */
+
+.yr-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 70%, transparent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--yr-muted);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.yr-filter-chip:hover {
+  color: var(--yr-text);
+  border-color: color-mix(in oklab, var(--yr-accent) 40%, var(--yr-border));
+}
+
+.yr-filter-chip--active {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--yr-action-from), var(--yr-action-to));
+  color: #fff;
+  box-shadow: 0 8px 20px -12px var(--yr-action-shadow);
+}
+
+.yr-filter-chip:focus-visible {
+  outline: 2px solid var(--yr-accent);
+  outline-offset: 2px;
+}
+
+.yr-project-skeleton {
+  overflow: hidden;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: var(--yr-surface);
+}
+
+.yr-project-skeleton__cover {
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(
+    100deg,
+    var(--yr-surface-2) 20%,
+    color-mix(in oklab, var(--yr-surface-2) 55%, var(--yr-text) 9%) 50%,
+    var(--yr-surface-2) 80%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+.yr-project-skeleton__line {
+  border-radius: 999px;
+  background: var(--yr-surface-2);
+  animation: yr-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.yr-empty-state {
+  position: relative;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 2.5rem 1.5rem;
+  border-radius: var(--yr-radius-panel);
+  border: 1px dashed var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 58%, transparent);
+  text-align: center;
+}
+
+.yr-empty-state__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-project-card {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: var(--yr-surface);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.yr-project-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--yr-accent) 36%, var(--yr-border));
+  box-shadow: 0 18px 40px -28px oklch(0.1 0.04 265 / 50%);
+}
+
+.yr-project-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--yr-cover-bg, var(--yr-cover-0));
+}
+
+.yr-project-cover--0 {
+  --yr-cover-bg: var(--yr-cover-0);
+}
+
+.yr-project-cover--1 {
+  --yr-cover-bg: var(--yr-cover-1);
+}
+
+.yr-project-cover--2 {
+  --yr-cover-bg: var(--yr-cover-2);
+}
+
+.yr-project-cover--3 {
+  --yr-cover-bg: var(--yr-cover-3);
+}
+
+.yr-project-cover__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(oklch(1 0 0 / 7%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 7%) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: radial-gradient(circle at 55% 45%, #000, transparent 78%);
+  mask-image: radial-gradient(circle at 55% 45%, #000, transparent 78%);
+}
+
+.yr-project-cover__orb {
+  position: absolute;
+  right: -16%;
+  top: -34%;
+  width: 62%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1px solid oklch(1 0 0 / 16%);
+  background: radial-gradient(
+    circle at 36% 34%,
+    oklch(1 0 0 / 40%) 0%,
+    oklch(1 0 0 / 8%) 32%,
+    transparent 58%
+  );
+  box-shadow:
+    0 0 0 22px oklch(1 0 0 / 4%),
+    0 0 0 46px oklch(1 0 0 / 2.5%);
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.yr-project-card:hover .yr-project-cover__orb {
+  transform: translate(-6%, 6%) scale(1.06);
+}
+
+.yr-project-cover__monogram {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 1.125rem;
+  border: 1px solid oklch(1 0 0 / 26%);
+  background: oklch(0.08 0.03 265 / 35%);
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: oklch(0.99 0 0 / 96%);
+  box-shadow:
+    0 16px 34px -18px oklch(0.06 0.03 265 / 65%),
+    inset 0 1px 0 oklch(1 0 0 / 22%);
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.yr-project-card:hover .yr-project-cover__monogram {
+  transform: translateY(-2px);
+}
+
+.yr-project-cover__badge {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid oklch(1 0 0 / 22%);
+  background: oklch(0.08 0.03 265 / 58%);
+  color: oklch(0.97 0 0);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.yr-project-cover__mark {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.85rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: oklch(1 0 0 / 68%);
+}
+
+.yr-project-domain {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--yr-accent);
+}
+
+.yr-icon-link {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--yr-border);
+  color: var(--yr-muted);
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.yr-icon-link:hover {
+  color: var(--yr-accent);
+  border-color: color-mix(in oklab, var(--yr-accent) 42%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 8%, transparent);
+}
+
+/* Project dialog (Radix portal — reads tokens from html[data-yr-theme]) */
+
+.yr-dialog {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--yr-radius-panel);
+  border: 1px solid var(--yr-border);
+  background: var(--yr-surface);
+  color: var(--yr-text);
+  box-shadow: 0 40px 100px -30px oklch(0.05 0.02 265 / 80%);
+}
+
+.yr-dialog > button:last-child {
+  top: 0.85rem;
+  right: 0.85rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid oklch(1 0 0 / 24%);
+  background: oklch(0.08 0.03 265 / 72%);
+  color: #fff;
+  opacity: 1;
+  transition: background-color 0.2s ease;
+}
+
+.yr-dialog > button:last-child:hover {
+  background: oklch(0.08 0.03 265 / 88%);
+  opacity: 1;
+}
+
+.yr-dialog > button:last-child:focus-visible {
+  outline: 2px solid oklch(0.85 0.12 215);
+  outline-offset: 2px;
+}
+
+.yr-project-cover--dialog {
+  aspect-ratio: 16 / 7;
+}
+
+.yr-project-cover--dialog .yr-project-cover__monogram {
+  width: 3.9rem;
+  height: 3.9rem;
+  border-radius: 1.15rem;
+  font-size: 1.4rem;
+}
+
+/* --------------------------------------------------------------------------
+ * Internship showcase
+ * -------------------------------------------------------------------------- */
+
+.yr-pillar {
+  position: relative;
+  height: 100%;
+  padding: 1.5rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 82%, transparent);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.yr-pillar:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--yr-accent) 36%, var(--yr-border));
+  box-shadow: 0 16px 34px -26px oklch(0.1 0.04 265 / 45%);
+}
+
+.yr-pillar__icon {
+  display: grid;
+  place-items: center;
+  width: var(--yr-icon-size);
+  height: var(--yr-icon-size);
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-domain-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1.5rem;
+  border-radius: var(--yr-radius-card);
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-surface) 84%, transparent);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.yr-domain-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--yr-accent) 36%, var(--yr-border));
+  box-shadow: 0 18px 40px -28px oklch(0.1 0.04 265 / 50%);
+}
+
+.yr-domain-card--open {
+  border-color: color-mix(in oklab, var(--yr-accent) 46%, var(--yr-border));
+}
+
+.yr-domain-card__icon {
+  display: grid;
+  place-items: center;
+  width: var(--yr-icon-size);
+  height: var(--yr-icon-size);
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--yr-accent) 24%, transparent);
+  background: color-mix(in oklab, var(--yr-accent) 10%, transparent);
+  color: var(--yr-accent);
+}
+
+.yr-domain-card__level {
+  margin-top: 1rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--yr-accent);
+}
+
+.yr-domain-card__title {
+  margin-top: 0.1rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.32;
+  color: var(--yr-text);
+}
+
+.yr-domain-card__desc {
+  margin-top: 0.55rem;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--yr-muted);
+}
+
+.yr-domain-card__details-inner > :last-child {
+  padding-bottom: 1rem;
+}
+
+.yr-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--yr-border);
+  background: color-mix(in oklab, var(--yr-accent) 8%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--yr-text);
+}
+
+.yr-domain-card__footer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--yr-border);
+}
+
+.yr-internship-cta {
+  --yr-hero-fg: oklch(0.98 0.005 250);
+  --yr-hero-muted: oklch(0.78 0.022 255);
+  --yr-accent-2: oklch(0.82 0.13 210);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.75rem;
+  padding: clamp(1.6rem, 4vw, 2.75rem);
+  overflow: hidden;
+  border-radius: var(--yr-radius-panel);
+  border: 1px solid oklch(1 0 0 / 10%);
+  background: var(--yr-panel-bg);
+  box-shadow: 0 32px 72px -44px oklch(0.1 0.05 270 / 65%);
+}
+
+.yr-internship-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(oklch(1 0 0 / 6%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 6%) 1px, transparent 1px);
+  background-size: 42px 42px;
+  -webkit-mask-image: radial-gradient(ellipse at 80% 20%, #000, transparent 70%);
+  mask-image: radial-gradient(ellipse at 80% 20%, #000, transparent 70%);
+  pointer-events: none;
+}
+
+.yr-internship-cta > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes yr-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}

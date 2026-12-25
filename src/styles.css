@@ -1,8 +1,13 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/yr-public.css";
+@import "./styles/yr-public-chrome.css";
+@import "./styles/yr-public-hero.css";
+@import "./styles/yr-public-sections.css";
+@import "./styles/yr-public-sections-alt.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, html[data-yr-theme="dark"] .yr-public *));
 
 /*
  * Design system definition.
@@ -65,6 +70,19 @@
   --color-nav: var(--nav);
   --color-nav-foreground: var(--nav-foreground);
   --color-nav-muted: var(--nav-muted);
+  /* Public website brand tokens (used only inside the public chrome/home) */
+  --color-yr-bg: var(--yr-bg);
+  --color-yr-surface: var(--yr-surface);
+  --color-yr-surface-2: var(--yr-surface-2);
+  --color-yr-text: var(--yr-text);
+  --color-yr-muted: var(--yr-muted);
+  --color-yr-border: var(--yr-border);
+  --color-yr-accent: var(--yr-accent);
+  --color-yr-accent-2: var(--yr-accent-2);
+  --color-yr-accent-3: var(--yr-accent-3);
+  --color-yr-navy: var(--yr-navy);
+  --color-yr-navy-2: var(--yr-navy-2);
+  --color-yr-deep: var(--yr-deep);
 }
 
 :root {

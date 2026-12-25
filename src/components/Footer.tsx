@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Logo } from "./Logo";
 import { Linkedin, Instagram, Youtube, ArrowUp } from "lucide-react";
 import { COMPANY } from "@/lib/company";
+import { PublicFooter } from "./PublicFooter";
 
 function XIcon({ className }: { className?: string }) {
   return (
@@ -18,7 +19,12 @@ const socialLinks = [
   { href: "https://x.com/yrnovatech", label: "X", icon: XIcon },
 ] as const;
 
-export function Footer() {
+export function Footer({ variant = "app" }: { variant?: "public" | "app" }) {
+  if (variant === "public") return <PublicFooter />;
+  return <AppFooter />;
+}
+
+function AppFooter() {
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   return (

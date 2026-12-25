@@ -2,6 +2,49 @@ import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ADSENSE_CLIENT, isAdBlockedPath } from "@/lib/ads";
 
+const ADSENSE_LOADER_URL = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+
+let adsenseLoaderPromise: Promise<void> | null = null;
+
+function loadAdSenseScript(): Promise<void> {
+  if (adsenseLoaderPromise) return adsenseLoaderPromise;
+
+  adsenseLoaderPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = Array.from(document.scripts).find(
+      (candidate) => candidate.src === ADSENSE_LOADER_URL,
+    );
+    const script = existingScript ?? document.createElement("script");
+
+    const cleanup = () => {
+      script.removeEventListener("load", handleLoad);
+      script.removeEventListener("error", handleError);
+    };
+
+    const handleLoad = () => {
+      cleanup();
+      resolve();
+    };
+
+    const handleError = () => {
+      cleanup();
+      console.warn("[AdSense] The advertisement loader script failed to load.");
+      reject(new Error("AdSense loader failed to load."));
+    };
+
+    script.addEventListener("load", handleLoad, { once: true });
+    script.addEventListener("error", handleError, { once: true });
+
+    if (!existingScript) {
+      script.async = true;
+      script.src = ADSENSE_LOADER_URL;
+      script.crossOrigin = "anonymous";
+      document.head.appendChild(script);
+    }
+  });
+
+  return adsenseLoaderPromise;
+}
+
 interface AdSlotProps {
   /** AdSense slot ID. When empty the component renders nothing at all. */
   slot: string;
@@ -16,55 +59,41 @@ interface AdSlotProps {
  */
 export function AdSlot({ slot, className = "" }: AdSlotProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const pushed = useRef(false);
+  const initializedSlot = useRef<string | null>(null);
 
   const blocked = isAdBlockedPath(pathname);
   const enabled = Boolean(slot) && !blocked;
 
   useEffect(() => {
-    if (!enabled || pushed.current) return;
-    pushed.current = true;
-
-    const pushAd = () => {
-      try {
-        const w = window as unknown as { adsbygoogle?: unknown[] };
-        w.adsbygoogle = w.adsbygoogle || [];
-        w.adsbygoogle.push({});
-      } catch {
-        // AdSense may reject a unit when inventory is unavailable.
-      }
-    };
-
-    try {
-      const currentScript = document.querySelector<HTMLScriptElement>(
-        `script[data-adsense-client="${ADSENSE_CLIENT}"]`,
-      );
-      if (currentScript?.dataset.loaded === "true") {
-        pushAd();
-        return;
-      }
-
-      const script = currentScript ?? document.createElement("script");
-      if (!currentScript) {
-        script.async = true;
-        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
-        script.crossOrigin = "anonymous";
-        script.dataset.adsenseClient = ADSENSE_CLIENT;
-        script.addEventListener("load", () => {
-          script.dataset.loaded = "true";
-          pushAd();
-        }, { once: true });
-        document.head.appendChild(script);
-      } else {
-        script.addEventListener("load", () => {
-          script.dataset.loaded = "true";
-          pushAd();
-        }, { once: true });
-      }
-    } catch {
-      // Keep the content usable if the ad loader is unavailable.
+    if (!enabled) {
+      initializedSlot.current = null;
+      return;
     }
-  }, [enabled]);
+
+    let cancelled = false;
+
+    loadAdSenseScript().then(
+      () => {
+        if (cancelled || initializedSlot.current === slot) return;
+
+        try {
+          const w = window as unknown as { adsbygoogle?: unknown[] };
+          w.adsbygoogle = w.adsbygoogle || [];
+          w.adsbygoogle.push({});
+          initializedSlot.current = slot;
+        } catch {
+          // AdSense may reject a unit when inventory is unavailable.
+        }
+      },
+      () => {
+        // The loader records the failure. Keep the existing layout unchanged.
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, slot]);
 
   if (!enabled) return null;
 

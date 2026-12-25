@@ -5,6 +5,7 @@ import { Logo } from "./Logo";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { useAuth } from "@/hooks/useAuth";
+import { PublicHeader } from "./PublicHeader";
 
 const links = [
   { to: "/", label: "Home" },
@@ -31,7 +32,12 @@ function navClass(active: boolean, secondary?: boolean) {
   ].join(" ");
 }
 
-export function Header() {
+export function Header({ variant = "app" }: { variant?: "public" | "app" }) {
+  if (variant === "public") return <PublicHeader />;
+  return <AppHeader />;
+}
+
+function AppHeader() {
   const [open, setOpen] = useState(false);
   const [adminDropdown, setAdminDropdown] = useState(false);
   const [scrolled, setScrolled] = useState(false);
