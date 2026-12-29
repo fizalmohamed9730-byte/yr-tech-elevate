@@ -31,6 +31,9 @@ import { downloadCertificate, downloadOfferLetterAnywhere, downloadIdCard, viewO
 import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
 import { getInitials } from "@/lib/utils";
+import { CertificatePaymentPanel } from "@/components/certificate/CertificatePaymentPanel";
+import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
+import { flushPendingRegistrationCompletion } from "@/lib/registration-completion";
 import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -55,8 +58,13 @@ export function Dashboard() {
   const [pwBusy, setPwBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Active navigation tab
-  const [activeTab, setActiveTab] = useState("overview");
+  // Active navigation tab. Support /dashboard?tab=certificate so Cashfree
+  // return URLs and the post-signup redirect can open the Certificate tab.
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window === "undefined") return "overview";
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return tab === "certificate" ? "certificate" : "overview";
+  });
   const [taskFilter, setTaskFilter] = useState<"all" | "available" | "in_review" | "approved" | "resubmit">("all");
   const [selectedTaskForModal, setSelectedTaskForModal] = useState<TaskDef | null>(null);
 
@@ -88,6 +96,22 @@ export function Dashboard() {
         console.warn("[dashboard] no authenticated user available");
         setLoadError("No authenticated user found. Please log in again.");
         return;
+      }
+
+      // Flush a registration completion queued when signup auto-login had no
+      // readable session. Runs before profile/internship reads so a fallback
+      // enrollment created by the server is visible immediately. The intent is
+      // scoped to this authenticated user; the server validates every field.
+      try {
+        const flush = await flushPendingRegistrationCompletion({
+          userId,
+          complete: (payload) => completeStudentRegistration({ data: payload }),
+          completionAttempts: 2,
+          retryDelayMs: 300,
+        });
+        if (flush.couponNotice) toast[flush.couponNotice.kind](flush.couponNotice.message);
+      } catch (flushErr) {
+        console.warn("[dashboard] pending registration completion flush failed:", flushErr);
       }
 
       // Step 1: Fetch profile and internship using safe production column select
@@ -1242,6 +1266,12 @@ export function Dashboard() {
                   <span className="font-medium text-foreground">{COMPANY.name}</span>
                 </div>
               </div>
+
+              {/* Certificate fee / waiver / Cashfree payment (server-authoritative) */}
+              <CertificatePaymentPanel
+                internshipId={internship.id}
+                certificateIssued={Boolean(internship.certificate_code)}
+              />
 
               {/* State Explanations */}
               {!internship.certificate_code && !allRequiredApproved && (

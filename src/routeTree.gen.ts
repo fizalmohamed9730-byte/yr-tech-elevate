@@ -28,11 +28,14 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as ApiVerifyCertificateRouteImport } from './routes/api/verify-certificate'
 import { Route as ResourcesSlugRouteImport } from './routes/resources_.$slug'
 import { Route as AuthenticatedInternshipsNewRouteImport } from './routes/_authenticated/internships.new'
+import { Route as ApiWebhooksCashfreeRouteImport } from './routes/api/webhooks/cashfree'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -128,6 +131,11 @@ const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
   path: '/terms-and-conditions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -143,6 +151,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiVerifyCertificateRoute = ApiVerifyCertificateRouteImport.update({
+  id: '/api/verify-certificate',
+  path: '/api/verify-certificate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResourcesSlugRoute = ResourcesSlugRouteImport.update({
   id: '/resources_/$slug',
   path: '/resources/$slug',
@@ -154,6 +167,11 @@ const AuthenticatedInternshipsNewRoute =
     path: '/internships/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiWebhooksCashfreeRoute = ApiWebhooksCashfreeRouteImport.update({
+  id: '/api/webhooks/cashfree',
+  path: '/api/webhooks/cashfree',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -174,11 +192,14 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/verify': typeof VerifyRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/verify-certificate': typeof ApiVerifyCertificateRoute
   '/resources/$slug': typeof ResourcesSlugRoute
   '/internships/new': typeof AuthenticatedInternshipsNewRoute
+  '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -199,11 +220,14 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/verify': typeof VerifyRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/verify-certificate': typeof ApiVerifyCertificateRoute
   '/resources/$slug': typeof ResourcesSlugRoute
   '/internships/new': typeof AuthenticatedInternshipsNewRoute
+  '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -226,11 +250,14 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/verify': typeof VerifyRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/api/verify-certificate': typeof ApiVerifyCertificateRoute
   '/resources_/$slug': typeof ResourcesSlugRoute
   '/_authenticated/internships/new': typeof AuthenticatedInternshipsNewRoute
+  '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -253,11 +280,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/terms-and-conditions'
+    | '/verify'
     | '/admin'
     | '/dashboard'
     | '/profile'
+    | '/api/verify-certificate'
     | '/resources/$slug'
     | '/internships/new'
+    | '/api/webhooks/cashfree'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -278,11 +308,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/terms-and-conditions'
+    | '/verify'
     | '/admin'
     | '/dashboard'
     | '/profile'
+    | '/api/verify-certificate'
     | '/resources/$slug'
     | '/internships/new'
+    | '/api/webhooks/cashfree'
   id:
     | '__root__'
     | '/'
@@ -304,11 +337,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/terms-and-conditions'
+    | '/verify'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
+    | '/api/verify-certificate'
     | '/resources_/$slug'
     | '/_authenticated/internships/new'
+    | '/api/webhooks/cashfree'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -331,7 +367,10 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
+  VerifyRoute: typeof VerifyRoute
+  ApiVerifyCertificateRoute: typeof ApiVerifyCertificateRoute
   ResourcesSlugRoute: typeof ResourcesSlugRoute
+  ApiWebhooksCashfreeRoute: typeof ApiWebhooksCashfreeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -469,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsAndConditionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -490,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/verify-certificate': {
+      id: '/api/verify-certificate'
+      path: '/api/verify-certificate'
+      fullPath: '/api/verify-certificate'
+      preLoaderRoute: typeof ApiVerifyCertificateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/resources_/$slug': {
       id: '/resources_/$slug'
       path: '/resources/$slug'
@@ -503,6 +556,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/internships/new'
       preLoaderRoute: typeof AuthenticatedInternshipsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/webhooks/cashfree': {
+      id: '/api/webhooks/cashfree'
+      path: '/api/webhooks/cashfree'
+      fullPath: '/api/webhooks/cashfree'
+      preLoaderRoute: typeof ApiWebhooksCashfreeRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -544,7 +604,10 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TermsAndConditionsRoute: TermsAndConditionsRoute,
+  VerifyRoute: VerifyRoute,
+  ApiVerifyCertificateRoute: ApiVerifyCertificateRoute,
   ResourcesSlugRoute: ResourcesSlugRoute,
+  ApiWebhooksCashfreeRoute: ApiWebhooksCashfreeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

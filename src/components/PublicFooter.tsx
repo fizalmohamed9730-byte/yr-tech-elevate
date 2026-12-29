@@ -36,7 +36,7 @@ const learnLinks = [
   { to: "/resources", label: "Technology Resources", hash: undefined },
   { to: "/projects", label: "Projects & Case Studies", hash: undefined },
   { to: "/faq", label: "FAQ", hash: undefined },
-  { to: "/internship", label: "Verify a Certificate", hash: "verify" },
+  { to: "/verify", label: "Verify a Certificate", hash: undefined },
 ] as const;
 
 /**

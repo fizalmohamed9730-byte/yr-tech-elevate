@@ -19,6 +19,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   "/terms-and-conditions",
   "/terms",
   "/refund-policy",
+  "/verify",
 ]);
 
 /**

@@ -1,6 +1,8 @@
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import { COMPANY } from "./company";
+import { buildCertificateVerificationUrl } from "./certificate-verification";
+import { getCanonicalSiteUrl } from "./site-url";
 import logoUrl from "@/assets/company-logo.png";
 import sealUrl from "@/assets/company-seal.png";
 import signatureUrl from "@/assets/fizal-mohamed-signature-transparent.png";
@@ -549,10 +551,10 @@ export async function downloadCertificate(data: {
     : new Date().toLocaleDateString("en-IN");
   doc.text(`Issued: ${issued}`, 148.5, 134, { align: "center" });
 
-  // QR
+  // QR — links to the official public verification page for this certificate
   try {
     const qr = await QRCode.toDataURL(
-      `Certificate: ${data.certificateCode} | Intern: ${data.internshipCode} | ${COMPANY.name}`,
+      buildCertificateVerificationUrl(data.certificateCode, getCanonicalSiteUrl()),
       { margin: 0, width: 180 },
     );
     doc.addImage(qr, "PNG", 240, 150, 32, 32);

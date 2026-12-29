@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import QRCode from "qrcode";
 import { COMPANY } from "./company";
+import { buildCertificateVerificationUrl } from "./certificate-verification";
+import { getCanonicalSiteUrl } from "./site-url";
 
 // In production (Vercel), src/assets/ does not exist. We resolve assets
 // from multiple fallback paths so local dev, CI, and serverless all work.
@@ -472,10 +474,10 @@ export async function generateCertificatePDFBuffer(data: {
     .text(`Issued: ${issued}`, pt(0), pt(132), { width: 841.89, align: "center" })
     .restore();
 
-  // QR Code
+  // QR Code — official public verification URL for this certificate
   try {
     const qrDataUrl = await QRCode.toDataURL(
-      `Certificate: ${data.certificateCode} | Intern: ${data.internshipCode} | ${COMPANY.name}`,
+      buildCertificateVerificationUrl(data.certificateCode, getCanonicalSiteUrl()),
       { margin: 0, width: 180 },
     );
     const qrBase64 = qrDataUrl.split(",")[1];

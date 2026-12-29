@@ -1,0 +1,5 @@
+# Supabase staging project config template.
+# Copy is generated ONLY into an isolated staging workspace by
+# supabase/staging/prepare-staging-workdir.mjs. Never edit supabase/config.toml
+# to point at staging: it remains the production project config.
+project_id = "<STAGING_PROJECT_REF>"

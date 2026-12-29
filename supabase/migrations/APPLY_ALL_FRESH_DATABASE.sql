@@ -1,8 +1,23 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- YR NOVATECH INTERNSHIP PORTAL â€” COMPLETE DATABASE SETUP (single file)
 -- Run once in the Supabase SQL Editor of a COMPLETELY EMPTY database.
 -- Idempotent: safe to re-run. Functions use CREATE OR REPLACE, tables use
 -- CREATE IF NOT EXISTS, policies/triggers are DROP-then-CREATE.
+--
+-- ============================================================================
+-- WARNING: UNSAFE / STALE FOR THE CURRENT CERTIFICATE PAYMENTS ROLLOUT (L6)
+-- DO NOT USE THIS FILE FOR THE CERTIFICATE PRICING, COUPONS, CASHFREE PAYMENTS,
+-- ISSUANCE GATE OR QR VERIFICATION ROLLOUT.
+-- This consolidated snapshot predates and OMITS the six ordered migrations
+-- 20261226090000 through 20261226090500. Applying it cannot produce the
+-- required schema, RPCs, security hardening or public verification contract.
+-- For any existing or fresh approval-managed database, apply ONLY the six
+-- migrations listed in supabase/staging/migration-order.txt, in filename order,
+-- after the read-only preflight in
+-- supabase/scripts/VERIFY_CERTIFICATE_PAYMENTS_ROLLOUT.sql returns
+-- PRE_APPLY_GATE=GO. Keep this file out of automated or manual rollout paths
+-- until an owner-approved reconciliation updates it.
+-- ============================================================================
 -- ============================================================================
 
 -- ------------------------- 1. ENUMS (exception-safe, no ADD VALUE in txn) -------------------------

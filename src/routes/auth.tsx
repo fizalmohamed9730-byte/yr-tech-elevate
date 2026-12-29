@@ -17,8 +17,21 @@ import {
   readAuthUrlParams,
   requestPasswordReset,
 } from "@/lib/password-reset";
+import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
+import {
+  flushPendingRegistrationCompletion,
+  registrationCouponNotice,
+  runRegistrationCompletion,
+  signInAndWaitForSession,
+  type RegistrationCompletionPayload,
+  type RegistrationCouponNotice,
+} from "@/lib/registration-completion";
 
 const SIGN_IN_TIMEOUT = 15000;
+
+function completeRegistration(payload: RegistrationCompletionPayload) {
+  return completeStudentRegistration({ data: payload });
+}
 
 // Captured at module evaluation, before Supabase's detectSessionInUrl consumes
 // a recovery fragment. Used only to decide where to route the browser.
@@ -327,22 +340,6 @@ function AuthPage() {
     setPhotoData(await fileToResizedDataUrl(file, AVATAR_MAX_DIM));
   }
 
-  async function waitForSession(maxAttempts = 3, delayMs = 200): Promise<boolean> {
-    for (let i = 0; i < maxAttempts; i++) {
-      try {
-        const { data, error } = await supabase.auth.getSession();
-        if (!error && data.session?.user) {
-          console.log("[auth] session confirmed after", i + 1, "attempt(s)");
-          return true;
-        }
-      } catch (err) {
-        console.warn("[auth] getSession attempt", i + 1, "failed:", err);
-      }
-      if (i < maxAttempts - 1) await new Promise((r) => setTimeout(r, delayMs));
-    }
-    return false;
-  }
-
   async function handleRedirect() {
     if (navigating.current) return;
     navigating.current = true;
@@ -434,16 +431,23 @@ function AuthPage() {
     setLoading(true);
 
     try {
-      const { data, error } = await withTimeout(
-        supabase.auth.signInWithPassword(parsed.data),
-        SIGN_IN_TIMEOUT,
-      );
+      const outcome = await signInAndWaitForSession({
+        signIn: (credentials) => supabase.auth.signInWithPassword(credentials),
+        getSession: () => supabase.auth.getSession(),
+        email: parsed.data.email,
+        password: parsed.data.password,
+        timeoutMs: SIGN_IN_TIMEOUT,
+        signInAttempts: 1,
+        sessionAttempts: 5,
+        sessionDelayMs: 300,
+      });
 
+      const error = outcome.error as any;
       console.log("[auth] signInWithPassword result:", {
         code: error?.code,
         message: error?.message,
-        hasUser: !!data?.user,
-        hasSession: !!data?.session,
+        hasUser: Boolean(outcome.userId),
+        hasSession: outcome.sessionReady,
       });
 
       const unconfirmed =
@@ -460,18 +464,31 @@ function AuthPage() {
         setLoading(false);
         navigating.current = false;
         console.error("[auth] signIn error:", { code: error.code, status: error.status });
-        return toast.error(signInErrorMessage(error));
+        return toast.error(
+          outcome.timedOut
+            ? "Unable to connect to server. Check your internet connection."
+            : signInErrorMessage(error),
+        );
       }
 
-      if (!data?.user) {
+      if (!outcome.userId) {
         setLoading(false);
         navigating.current = false;
         return toast.error("Login succeeded but no user data returned. Please try again.");
       }
 
-      const sessionReady = await waitForSession();
-      if (!sessionReady) {
+      if (!outcome.sessionReady) {
         console.warn("[auth] session not confirmed after signInWithPassword, navigating anyway");
+      } else {
+        // Flush any registration completion queued when signup auto-login had
+        // no usable session. The server remains the authority on entitlement.
+        const flush = await flushPendingRegistrationCompletion({
+          userId: outcome.userId,
+          complete: completeRegistration,
+          completionAttempts: 2,
+          retryDelayMs: 250,
+        });
+        if (flush.couponNotice) toast[flush.couponNotice.kind](flush.couponNotice.message);
       }
 
       toast.success("Welcome back!");
@@ -573,27 +590,51 @@ function AuthPage() {
         return toast.error("An account with this email already exists. Try signing in instead.");
       }
 
-      // Auto-login: establish a session immediately (no email verification required).
-      const { data: signInData, error: signInError } = await withTimeout(
-        supabase.auth.signInWithPassword({
-          email: parsed.data.email,
-          password: parsed.data.password,
-        }),
-        SIGN_IN_TIMEOUT,
-      );
+      const allowedDurations = ["1 Month", "2 Months", "3 Months"] as const;
+      const duration = (allowedDurations as readonly string[]).includes(parsed.data.duration)
+        ? (parsed.data.duration as (typeof allowedDurations)[number])
+        : undefined;
+      const couponCode = String(raw.couponCode ?? "").trim();
+      const completionIntent = {
+        domainId: parsed.data.domainId,
+        duration,
+        couponCode: couponCode || undefined,
+      };
 
-      if (signInError) {
+      // Auto-login: establish a session immediately and wait until the
+      // session is actually readable by the server-function auth attacher.
+      const signInOutcome = await signInAndWaitForSession({
+        signIn: (credentials) => supabase.auth.signInWithPassword(credentials),
+        getSession: () => supabase.auth.getSession(),
+        email: parsed.data.email,
+        password: parsed.data.password,
+        expectedUserId: user.id,
+        timeoutMs: SIGN_IN_TIMEOUT,
+        signInAttempts: 2,
+        sessionAttempts: 5,
+        sessionDelayMs: 300,
+        retryDelayMs: 400,
+      });
+
+      if (!signInOutcome.sessionReady) {
+        // Session is not available yet (confirmation/session lag or network).
+        // Persist only the minimal completion intent; it is flushed after the
+        // student's next successful sign-in. The password is never stored.
+        await runRegistrationCompletion({
+          userId: user.id,
+          email: parsed.data.email,
+          intent: completionIntent,
+          sessionReady: false,
+          complete: completeRegistration,
+        });
         setLoading(false);
         navigating.current = false;
-        console.error("[auth] auto-login failed:", signInError);
+        console.warn(
+          "[auth] auto-login session unavailable; completion queued for next sign-in",
+        );
         setSignUpSuccess(true);
         setSignUpEmail(parsed.data.email);
         return toast.error("Account created. Auto-login is pending - please sign in manually.");
-      }
-
-      const sessionReady = await waitForSession();
-      if (!sessionReady) {
-        console.warn("[auth] session not confirmed after signup auto-login, navigating anyway");
       }
 
       // Fallback: ensure profile row exists with registration data
@@ -625,6 +666,33 @@ function AuthPage() {
         .then(({ error }: any) => {
           if (error) console.warn("[auth] profile fallback upsert error:", error.message);
         });
+
+      // Shared post-signup completion: ensures the student's own internship
+      // exists and optionally applies a 100% certificate-fee waiver coupon for
+      // 2027 registrations. A bad coupon never blocks registration. The pending
+      // intent is persisted first and cleared only after server confirmation.
+      let couponNotice: RegistrationCouponNotice | null = null;
+      try {
+        const completion = await runRegistrationCompletion({
+          userId: user.id,
+          email: parsed.data.email,
+          intent: completionIntent,
+          sessionReady: true,
+          complete: completeRegistration,
+        });
+        if (completion.status === "completed") {
+          couponNotice = registrationCouponNotice(couponCode, completion.completion?.coupon);
+        } else {
+          console.warn(
+            "[auth] registration completion pending:",
+            completion.status,
+            completion.errorCode,
+          );
+        }
+      } catch (completionErr) {
+        console.warn("[auth] registration completion failed:", completionErr);
+      }
+      if (couponNotice) toast[couponNotice.kind](couponNotice.message);
 
       toast.success("Account created! Redirecting to your dashboard...");
       await handleRedirect();
@@ -975,6 +1043,17 @@ function AuthPage() {
                       )}
                     </button>
                   </div>
+                </div>
+                <div>
+                  <Label htmlFor="su-coupon">Coupon (Optional)</Label>
+                  <Input
+                    id="su-coupon"
+                    name="couponCode"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    maxLength={32}
+                    className="uppercase"
+                  />
                 </div>
                 <div>
                   <Label htmlFor="su-photo">Student photo (optional, max 600KB)</Label>

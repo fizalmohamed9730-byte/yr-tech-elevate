@@ -259,6 +259,18 @@ function Contact() {
 
           <Card className="p-5 border border-border bg-card rounded-2xl flex items-start gap-3.5">
             <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center text-primary shrink-0">
+              <User className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground font-medium">
+                {COMPANY.coFounderTitle}
+              </div>
+              <div className="font-semibold text-sm text-foreground">{COMPANY.coFounder}</div>
+            </div>
+          </Card>
+
+          <Card className="p-5 border border-border bg-card rounded-2xl flex items-start gap-3.5">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center text-primary shrink-0">
               <Mail className="h-5 w-5" />
             </div>
             <div>

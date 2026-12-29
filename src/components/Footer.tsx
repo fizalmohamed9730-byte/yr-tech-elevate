@@ -110,7 +110,7 @@ function AppFooter() {
                 </Link>
               </li>
               <li>
-                <Link to="/internship" hash="verify" className="hover:text-primary transition-colors">
+                <Link to="/verify" className="hover:text-primary transition-colors">
                   Verify a Certificate
                 </Link>
               </li>

@@ -10,6 +10,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
+import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
+import {
+  registrationCouponNotice,
+  runRegistrationCompletion,
+  signInAndWaitForSession,
+  type RegistrationCompletionPayload,
+  type RegistrationCouponNotice,
+} from "@/lib/registration-completion";
+
+function completeRegistration(payload: RegistrationCompletionPayload) {
+  return completeStudentRegistration({ data: payload });
+}
 
 export const Route = createFileRoute("/apply")({
   head: () => ({
@@ -228,6 +240,8 @@ function ApplyPage() {
       return toast.error("Please specify how you heard about YR NOVATECH.");
     }
 
+    const couponCode = String(fd.get("couponCode") ?? "").trim();
+
     setLoading(true);
 
     // 1. Sign up the user
@@ -294,15 +308,53 @@ function ApplyPage() {
       return toast.error("An account with this email already exists. Try signing in instead.");
     }
 
-    // 2. Auto-login (no email verification required - emails are auto-confirmed)
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+    const allowedDurations = ["1 Month", "2 Months", "3 Months"] as const;
+    const duration = (allowedDurations as readonly string[]).includes(parsed.data.duration)
+      ? (parsed.data.duration as (typeof allowedDurations)[number])
+      : undefined;
+    const completionIntent = {
+      domainId: parsed.data.domainId,
+      duration,
+      couponCode: couponCode || undefined,
+    };
+
+    // 2. Auto-login (no email verification required) and wait until the
+    // session is actually readable by the server-function auth attacher.
+    const signInOutcome = await signInAndWaitForSession({
+      signIn: (credentials) => supabase.auth.signInWithPassword(credentials),
+      getSession: () => supabase.auth.getSession(),
       email: parsed.data.email,
       password: parsed.data.password,
+      expectedUserId: user.id,
+      timeoutMs: 15000,
+      signInAttempts: 2,
+      sessionAttempts: 5,
+      sessionDelayMs: 300,
+      retryDelayMs: 400,
     });
+
+    if (!signInOutcome.sessionReady) {
+      // Session is not available yet (confirmation/session lag or network).
+      // Persist only the minimal completion intent; it is flushed after the
+      // student's next successful sign-in. The password is never stored.
+      await runRegistrationCompletion({
+        userId: user.id,
+        email: parsed.data.email,
+        intent: completionIntent,
+        sessionReady: false,
+        complete: completeRegistration,
+      });
+      setLoading(false);
+      console.warn("[apply] auto-login session unavailable; completion queued for next sign-in");
+      toast.success("Application submitted successfully!");
+      navigate({ to: "/auth" });
+      return;
+    }
 
     // 3. Create profile + internship records directly (in case DB trigger is missing)
     const userId = user.id;
-    if (signInData?.user) {
+    let couponNotice: RegistrationCouponNotice | null = null;
+    if (signInOutcome.sessionReady) {
       await (supabase as any)
         .from("profiles")
         .upsert({
@@ -426,16 +478,36 @@ function ApplyPage() {
           );
         }
       }
+
+      // Shared post-signup completion (same helper/server function as /auth):
+      // ensures the student's own internship exists and optionally applies a
+      // 100% certificate-fee waiver coupon. A bad coupon never blocks
+      // registration. The pending intent is persisted first and cleared only
+      // after server confirmation.
+      try {
+        const completion = await runRegistrationCompletion({
+          userId: user.id,
+          email: parsed.data.email,
+          intent: completionIntent,
+          sessionReady: true,
+          complete: completeRegistration,
+        });
+        if (completion.status === "completed") {
+          couponNotice = registrationCouponNotice(couponCode, completion.completion?.coupon);
+        } else {
+          console.warn(
+            "[apply] registration completion pending:",
+            completion.status,
+            completion.errorCode,
+          );
+        }
+      } catch (completionErr) {
+        console.warn("[apply] registration completion failed:", completionErr);
+      }
     }
 
     setLoading(false);
-
-    if (signInError) {
-      console.error("[apply] auto-login failed:", signInError);
-      toast.success("Application submitted successfully!");
-      navigate({ to: "/auth" });
-      return;
-    }
+    if (couponNotice) toast[couponNotice.kind](couponNotice.message);
 
     toast.success("Application submitted successfully! Redirecting to dashboard...");
     navigate({ to: "/dashboard" });
@@ -701,6 +773,18 @@ function ApplyPage() {
           <div className="space-y-2">
             <Label htmlFor="app-resume">Resume Upload (Optional, PDF/Doc under 2MB)</Label>
             <Input id="app-resume" type="file" accept=".pdf,.doc,.docx" onChange={handleResume} />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="app-coupon">Coupon (Optional)</Label>
+            <Input
+              id="app-coupon"
+              name="couponCode"
+              autoComplete="off"
+              autoCapitalize="characters"
+              maxLength={32}
+              className="uppercase"
+            />
           </div>
 
           <Button

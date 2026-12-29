@@ -148,6 +148,7 @@ import {
   ReportsSection,
   type ReportDefinition,
 } from "@/components/admin/AdminSystem";
+import { AdminCertificatePayments } from "@/components/admin/AdminCertificatePayments";
 import { verifyAdminAccess } from "@/routes/-admin.serverfn";
 
 import {
@@ -178,6 +179,7 @@ type Section =
   | "offers"
   | "idcards"
   | "certificates"
+  | "certificatePayments"
   | "feedback"
   | "enquiries"
   | "announcements"
@@ -221,6 +223,7 @@ const NAV_GROUPS: Array<{
       { id: "offers", label: "Offer Letters", icon: Mail },
       { id: "idcards", label: "ID Cards", icon: CreditCard },
       { id: "certificates", label: "Certificates", icon: Award },
+      { id: "certificatePayments", label: "Payments & Coupons", icon: CreditCard },
     ],
   },
   {
@@ -1569,21 +1572,21 @@ function AdminPage() {
       description: (
         <span>
           Permanently delete <strong>{student?.full_name ?? "this student"}</strong> and their
-          internship data? This action cannot be undone.
+          internship data? This action cannot be undone. Students with certificate payment or coupon
+          records are protected and cannot be removed, so financial history is always retained.
         </span>
       ),
       action: async () => {
-        const db = supabase as any;
-        const { data: interns } = await db
-          .from("internships")
-          .select("id")
-          .eq("student_id", studentId);
-        for (const i of interns ?? [])
-          await db.from("submissions").delete().eq("internship_id", i.id);
-        await db.from("internships").delete().eq("student_id", studentId);
-        const { error } = await db.from("profiles").delete().eq("id", studentId);
+        const { data, error } = await (supabase as any).rpc("admin_remove_student", {
+          p_student_id: studentId,
+        });
+        const result = data as { ok?: boolean; error?: string } | null;
         if (error) {
-          toast.error(error.message);
+          toast.error("Failed to remove student: " + error.message);
+          return;
+        }
+        if (!result?.ok) {
+          toast.error(result?.error ?? "Student could not be removed.");
           return;
         }
         toast.success("Student removed");
@@ -4541,6 +4544,9 @@ function AdminPage() {
                       </Dialog>
                     </div>
                   )}
+
+                  {/* ============ CERTIFICATE PAYMENTS & COUPONS ============ */}
+                  {activeSection === "certificatePayments" && <AdminCertificatePayments />}
 
                   {/* ============ FEEDBACK ============ */}
                   {activeSection === "feedback" && (

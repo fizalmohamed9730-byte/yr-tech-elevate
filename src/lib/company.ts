@@ -3,6 +3,8 @@ export const COMPANY = {
   tagline: "Innovate • Develop • Deliver",
   founder: "S FIZAL MOHAMED",
   founderTitle: "Founder & CEO",
+  coFounder: "M. Annapoorani",
+  coFounderTitle: "Co-founder & COO",
   udyam: "UDYAM-TN-17-0077694",
   email: "yrnovatech07@gmail.com",
   website: "www.yrnovatech.in",
@@ -13,4 +15,3 @@ export const COMPANY = {
   mission:
     "To develop practical software solutions using modern technologies, deliver quality digital services, and provide hands-on technology learning and internship opportunities that help students and aspiring developers build real-world skills.",
 } as const;
-

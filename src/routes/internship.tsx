@@ -1,13 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Section, SectionHeading } from "@/components/Section";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { AdSlot } from "@/components/AdSlot";
 import { AD_SLOTS } from "@/lib/ads";
-import { verifyInternship } from "./-verify-internship.serverfn";
+import { CertificateVerification } from "@/components/certificate/CertificateVerification";
 import {
   UserPlus,
   FileText,
@@ -25,13 +23,10 @@ import {
   Search,
   ShieldCheck,
   CheckCircle2,
-  XCircle,
-  Loader2,
   Sparkles,
   Check,
   Calendar,
   Clock,
-  Copy,
   Globe,
   Monitor,
   Users,
@@ -46,7 +41,6 @@ import {
   Lightbulb,
   Target,
 } from "lucide-react";
-import { toast } from "sonner";
 
 interface InternshipFaq {
   q: string;
@@ -441,39 +435,6 @@ const workflow = [
 ];
 
 function Internship() {
-  const [internshipCode, setInternshipCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof verifyInternship>> | null>(null);
-  const [error, setError] = useState("");
-
-  async function handleVerify() {
-    const code = internshipCode.trim();
-    if (!code) {
-      setError("Please enter an Internship ID (e.g. YRN-ABC123).");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    setResult(null);
-    try {
-      const res = await verifyInternship({ data: { internshipCode: code } });
-      if (res.found) {
-        setResult(res);
-      } else {
-        setError(res.error || "No matching internship found with this ID.");
-      }
-    } catch {
-      setError("Verification service is temporarily unavailable. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const copyCode = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("Certificate code copied to clipboard!");
-  };
-
   return (
     <>
       {/* Hero Section */}
@@ -1066,9 +1027,9 @@ function Internship() {
                 </h3>
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-                Every issued certificate carries a unique verification code. Anyone — an employer, a
-                university or a partner — can enter that code in the public verification tool below
-                to confirm the domain, duration, cohort status and certificate status instantly.
+                Every issued certificate carries a unique Certificate ID and QR code. Anyone — an
+                employer, a university or a partner — can scan the QR code or enter that ID in the
+                public verification tool below to confirm the certificate details instantly.
               </p>
               <Button
                 asChild
@@ -1091,154 +1052,10 @@ function Internship() {
         <SectionHeading
           eyebrow="Credential Verification"
           title="Verify an Internship Certificate"
-          description="Employers, universities, and partners can independently confirm certificate validity via our public ledger."
+          description="Employers, universities, and partners can independently confirm a certificate using its unique Certificate ID or QR code."
         />
 
-        <Card className="max-w-xl mx-auto p-6 md:p-8 border border-border bg-card shadow-sm rounded-2xl">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <span>Enter the unique Internship ID shown on the certificate or offer letter.</span>
-            </div>
-
-            <div className="flex gap-2">
-              <Input
-                placeholder="e.g. YRN-ABC123"
-                value={internshipCode}
-                onChange={(e) => {
-                  setInternshipCode(e.target.value);
-                  setError("");
-                  setResult(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleVerify();
-                }}
-                disabled={loading}
-                className="flex-1 font-mono uppercase h-11 rounded-xl bg-background border-border"
-              />
-              <Button
-                onClick={handleVerify}
-                disabled={loading || !internshipCode.trim()}
-                className="h-11 px-5 bg-gradient-primary text-primary-foreground font-semibold rounded-xl shadow-elegant"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Search className="h-4 w-4" />
-                )}
-                <span className="ml-2 hidden sm:inline">Verify ID</span>
-              </Button>
-            </div>
-
-            {error && (
-              <div className="flex items-center gap-2.5 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-xl p-3.5 animate-fade-in">
-                <XCircle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {result && result.found && (
-              <div className="mt-4 p-5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-4 animate-fade-up">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <span>Verified Official Record</span>
-                  </div>
-                  <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
-                    AUTHENTIC
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Intern Name</span>
-                    <p className="font-semibold text-sm mt-0.5 text-foreground">{result.internName}</p>
-                  </div>
-
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Internship ID</span>
-                    <p className="font-mono font-bold text-sm mt-0.5 text-primary">{result.internshipCode}</p>
-                  </div>
-
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Domain</span>
-                    <p className="font-medium mt-0.5 text-foreground">{result.domain}</p>
-                  </div>
-
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Duration</span>
-                    <p className="font-medium mt-0.5 text-foreground">{result.duration}</p>
-                  </div>
-
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Cohort Status</span>
-                    <p className="mt-0.5">
-                      <Badge
-                        variant={
-                          result.status === "active"
-                            ? "default"
-                            : result.status === "completed"
-                              ? "secondary"
-                              : "outline"
-                        }
-                        className="text-[11px]"
-                      >
-                        {result.status.charAt(0).toUpperCase() + result.status.slice(1)}
-                      </Badge>
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                    <span className="text-muted-foreground text-[10px] uppercase font-semibold">Certificate Status</span>
-                    <p className="mt-0.5">
-                      {result.certificateIssued ? (
-                        <Badge className="bg-emerald-600 text-white hover:bg-emerald-700 text-[11px]">
-                          Issued &amp; Certified
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[11px]">In Progress</Badge>
-                      )}
-                    </p>
-                  </div>
-
-                  {result.startedAt && (
-                    <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                      <span className="text-muted-foreground text-[10px] uppercase font-semibold">Start Date</span>
-                      <p className="font-medium mt-0.5 text-foreground">
-                        {new Date(result.startedAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                  )}
-
-                  {result.completedAt && (
-                    <div className="rounded-lg bg-card/80 p-3 border border-border/60">
-                      <span className="text-muted-foreground text-[10px] uppercase font-semibold">Completion Date</span>
-                      <p className="font-medium mt-0.5 text-foreground">
-                        {new Date(result.completedAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                  )}
-
-                  {result.certificateIssued && result.certificateCode && (
-                    <div className="rounded-lg bg-card/80 p-3 sm:col-span-2 border border-border/60 flex items-center justify-between">
-                      <div>
-                        <span className="text-muted-foreground text-[10px] uppercase font-semibold">Certificate Code</span>
-                        <p className="font-mono font-bold text-sm mt-0.5 text-foreground">{result.certificateCode}</p>
-                      </div>
-                      <button
-                        onClick={() => copyCode(result.certificateCode!)}
-                        className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        title="Copy Certificate Code"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </Card>
+        <CertificateVerification />
       </Section>
       {/* Application Process */}
       <Section id="apply" className="!pt-0">

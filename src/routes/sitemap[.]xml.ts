@@ -21,6 +21,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           "/privacy-policy",
           "/terms-and-conditions",
           "/refund-policy",
+          "/verify",
         ];
 
         // Individual resource article pages
