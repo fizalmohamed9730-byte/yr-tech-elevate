@@ -216,7 +216,6 @@ WITH objects(object_type, object_name, present) AS (
       'public.admin_remove_student(uuid)',
       'public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)',
       'public.protect_profile_registration_fields()',
-      'public.certificate_required_task_count(text, text)',
       'public.certificate_entitlement_is_issuance_ready(uuid)',
       'public.verify_certificate(text)'
     ]) AS sig
@@ -814,10 +813,338 @@ present_new AS (
        'public.admin_remove_student(uuid)',
        'public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)',
        'public.protect_profile_registration_fields()',
-       'public.certificate_required_task_count(text, text)',
        'public.certificate_entitlement_is_issuance_ready(uuid)',
        'public.verify_certificate(text)'
      ]) AS sig WHERE to_regprocedure(sig) IS NOT NULL) AS present_new_only_objects
+),
+extra_checks AS (
+  SELECT
+    -- Section 5: every expected table and column exists.
+    (
+      SELECT count(*)
+        FROM (VALUES
+          ('certificate_pricing_policies', ARRAY['id','amount_paise','currency','description','active','created_at']::text[]),
+          ('certificate_cohorts', ARRAY['code','pricing_policy_id','description','created_at']::text[]),
+          ('certificate_coupons', ARRAY['id','code','description','waiver_percent','max_redemptions','redemption_count','valid_from','expires_at','disabled','disabled_at','created_by','created_at','updated_at']::text[]),
+          ('certificate_entitlements', ARRAY['id','internship_id','student_id','pricing_policy_id','cohort','list_amount_paise','discount_paise','amount_payable_paise','amount_paid_paise','currency','status','settlement_source','settled_at','coupon_id','coupon_code_snapshot','coupon_redeemed_at','payment_reference','created_at','updated_at']::text[]),
+          ('certificate_coupon_redemptions', ARRAY['id','coupon_id','entitlement_id','internship_id','student_id','coupon_code_snapshot','discount_paise','redeemed_at']::text[]),
+          ('certificate_payment_orders', ARRAY['id','entitlement_id','internship_id','student_id','merchant_order_id','cf_order_id','payment_session_id','amount_paise','currency','status','provider_status','failure_code','failure_reason','cf_payment_id','paid_amount_paise','created_at','updated_at','expires_at','paid_at']::text[]),
+          ('certificate_payment_events', ARRAY['id','dedupe_key','event_type','order_id','merchant_order_id','cf_order_id','cf_payment_id','payment_status','amount_paise','currency','outcome','detail','payload','received_at','processed_at']::text[]),
+          ('certificate_audit_log', ARRAY['id','internship_id','action','admin_id','old_certificate_code','new_certificate_code','reason','created_at']::text[]),
+          ('internships', ARRAY['certificate_cohort','duration','certificate_code','certificate_issued_at','certificate_released_by','certificate_released_at','certificate_status','certificate_revoked_at','certificate_revoked_by','certificate_revoke_reason']::text[])
+        ) AS e(table_name, expected_columns)
+       WHERE to_regclass('public.' || e.table_name) IS NULL
+          OR EXISTS (
+            SELECT 1 FROM unnest(e.expected_columns) AS c
+             WHERE NOT EXISTS (
+               SELECT 1 FROM information_schema.columns ic
+                WHERE ic.table_schema = 'public' AND ic.table_name = e.table_name AND ic.column_name = c
+             )
+          )
+    ) AS table_problems,
+    -- Section 6: every expected function exists with the exact security contract and grants.
+    (
+      SELECT count(*)
+        FROM (VALUES
+          ('public.certificate_cohort_for_registration(timestamptz)', false, true, false, false, false),
+          ('public.certificate_coupons_guard()', true, true, false, false, false),
+          ('public.certificate_coupon_redemptions_immutable()', true, true, false, false, false),
+          ('public.certificate_entitlements_guard()', true, true, false, false, false),
+          ('public.certificate_ensure_entitlement(uuid)', true, true, false, false, false),
+          ('public.certificate_set_internship_cohort()', true, true, false, false, false),
+          ('public.certificate_create_entitlement_after_internship_insert()', true, true, false, false, false),
+          ('public.certificate_payment_orders_guard()', true, true, false, false, false),
+          ('public.certificate_payment_events_immutable()', true, true, false, false, false),
+          ('public.certificate_state_json(uuid)', true, true, false, false, false),
+          ('public.get_my_certificate_payment_state(uuid)', true, true, true, false, false),
+          ('public.apply_certificate_coupon(uuid, text)', true, true, true, false, false),
+          ('public.prepare_certificate_payment_order(uuid)', true, true, true, false, false),
+          ('public.attach_certificate_payment_order(text, text, text, timestamptz, text)', true, true, false, false, true),
+          ('public.fail_certificate_payment_order_creation(text, text)', true, true, false, false, true),
+          ('public.certificate_admin_coupon_json(public.certificate_coupons)', true, true, false, false, false),
+          ('public.admin_create_certificate_coupon(text, timestamptz, integer, text)', true, true, true, false, false),
+          ('public.admin_update_certificate_coupon(uuid, timestamptz, integer, boolean)', true, true, true, false, false),
+          ('public.admin_list_certificate_coupons()', true, true, true, false, false),
+          ('public.admin_list_certificate_payment_records()', true, true, true, false, false),
+          ('public.admin_remove_student(uuid)', true, true, true, false, false),
+          ('public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)', true, true, false, false, true),
+          ('public.protect_certificate_fields()', true, true, false, false, false),
+          ('public.protect_profile_registration_fields()', true, true, false, false, false),
+          ('public.certificate_required_task_count(text, text)', false, true, true, false, false),
+          ('public.certificate_entitlement_is_issuance_ready(uuid)', true, true, false, false, false),
+          ('public.issue_certificate(uuid)', true, true, true, false, false),
+          ('public.revoke_certificate(uuid, text)', true, true, true, false, false),
+          ('public.reissue_certificate(uuid)', true, true, true, false, false),
+          ('public.verify_certificate(text)', true, true, true, true, true)
+        ) AS e(signature, expect_secdef, expect_search_path, auth_exec, anon_exec, service_exec)
+        LEFT JOIN pg_proc p ON p.oid = to_regprocedure(e.signature)
+       WHERE p.oid IS NULL
+          OR p.prosecdef IS DISTINCT FROM e.expect_secdef
+          OR (e.expect_search_path AND COALESCE(array_to_string(p.proconfig, ' '), '') NOT LIKE '%search_path=public%')
+          OR has_function_privilege('authenticated', p.oid, 'EXECUTE') IS DISTINCT FROM e.auth_exec
+          OR has_function_privilege('anon', p.oid, 'EXECUTE') IS DISTINCT FROM e.anon_exec
+          OR has_function_privilege('service_role', p.oid, 'EXECUTE') IS DISTINCT FROM e.service_exec
+    ) AS function_problems,
+    -- Section 7: every expected trigger is enabled and calls the expected function.
+    (
+      SELECT count(*)
+        FROM (VALUES
+          ('internships', 'protect_certificate_fields', 'protect_certificate_fields'),
+          ('internships', 'certificate_set_internship_cohort', 'certificate_set_internship_cohort'),
+          ('internships', 'certificate_create_entitlement', 'certificate_create_entitlement_after_internship_insert'),
+          ('profiles', 'protect_profile_registration_fields', 'protect_profile_registration_fields'),
+          ('certificate_coupons', 'certificate_coupons_guard', 'certificate_coupons_guard'),
+          ('certificate_coupon_redemptions', 'certificate_coupon_redemptions_immutable', 'certificate_coupon_redemptions_immutable'),
+          ('certificate_entitlements', 'certificate_entitlements_guard', 'certificate_entitlements_guard'),
+          ('certificate_payment_orders', 'certificate_payment_orders_guard', 'certificate_payment_orders_guard'),
+          ('certificate_payment_events', 'certificate_payment_events_immutable', 'certificate_payment_events_immutable')
+        ) AS e(table_name, trigger_name, function_name)
+        LEFT JOIN pg_class c ON c.relnamespace = 'public'::regnamespace AND c.relname = e.table_name
+        LEFT JOIN pg_trigger t ON t.tgrelid = c.oid AND t.tgname = e.trigger_name AND NOT t.tgisinternal
+        LEFT JOIN pg_proc p ON p.oid = t.tgfoid
+       WHERE t.tgenabled IS NULL OR t.tgenabled = 'D' OR p.proname IS DISTINCT FROM e.function_name
+    ) AS trigger_problems,
+    -- Section 7: every new financial table has RLS enabled, zero client policies, and service_role-only grants.
+    (
+      SELECT count(*)
+        FROM unnest(ARRAY[
+          'certificate_pricing_policies','certificate_cohorts','certificate_coupons',
+          'certificate_entitlements','certificate_coupon_redemptions',
+          'certificate_payment_orders','certificate_payment_events'
+        ]) AS t
+        LEFT JOIN pg_class c ON c.oid = to_regclass('public.' || t)
+       WHERE c.oid IS NULL
+          OR NOT c.relrowsecurity
+          OR EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = t)
+          OR has_table_privilege('anon', c.oid, 'SELECT') OR has_table_privilege('anon', c.oid, 'INSERT')
+          OR has_table_privilege('anon', c.oid, 'UPDATE') OR has_table_privilege('anon', c.oid, 'DELETE')
+          OR has_table_privilege('authenticated', c.oid, 'SELECT') OR has_table_privilege('authenticated', c.oid, 'INSERT')
+          OR has_table_privilege('authenticated', c.oid, 'UPDATE') OR has_table_privilege('authenticated', c.oid, 'DELETE')
+          OR NOT (
+            has_table_privilege('service_role', c.oid, 'SELECT') AND has_table_privilege('service_role', c.oid, 'INSERT')
+            AND has_table_privilege('service_role', c.oid, 'UPDATE') AND has_table_privilege('service_role', c.oid, 'DELETE')
+          )
+    ) AS financial_table_problems,
+    -- Section 7: audit log RLS, policy and grants.
+    (CASE
+      WHEN to_regclass('public.certificate_audit_log') IS NULL THEN 1
+      WHEN NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.certificate_audit_log'::regclass) THEN 1
+      WHEN (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'certificate_audit_log') <> 1 THEN 1
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies p
+         WHERE p.schemaname = 'public' AND p.tablename = 'certificate_audit_log'
+           AND p.policyname = 'Admins read certificate audit log'
+           AND p.cmd = 'SELECT'
+           AND p.roles = ARRAY['authenticated']::name[]
+           AND COALESCE(p.qual, '') LIKE '%has_role%'
+      ) THEN 1
+      WHEN NOT has_table_privilege('authenticated', 'public.certificate_audit_log', 'SELECT')
+        OR has_table_privilege('authenticated', 'public.certificate_audit_log', 'INSERT')
+        OR has_table_privilege('authenticated', 'public.certificate_audit_log', 'UPDATE')
+        OR has_table_privilege('authenticated', 'public.certificate_audit_log', 'DELETE')
+        OR has_table_privilege('anon', 'public.certificate_audit_log', 'SELECT')
+        OR has_table_privilege('anon', 'public.certificate_audit_log', 'INSERT')
+        OR has_table_privilege('anon', 'public.certificate_audit_log', 'UPDATE')
+        OR has_table_privilege('anon', 'public.certificate_audit_log', 'DELETE')
+        OR NOT has_table_privilege('service_role', 'public.certificate_audit_log', 'SELECT')
+        OR NOT has_table_privilege('service_role', 'public.certificate_audit_log', 'INSERT')
+        OR NOT has_table_privilege('service_role', 'public.certificate_audit_log', 'UPDATE')
+        OR NOT has_table_privilege('service_role', 'public.certificate_audit_log', 'DELETE')
+      THEN 1
+      ELSE 0
+    END) AS audit_problems,
+    -- Section 7: legacy financial tables remain locked and untouched.
+    (
+      SELECT count(*)
+        FROM (VALUES ('certificate_payments'), ('app_settings')) AS lt(t)
+        LEFT JOIN pg_class c ON c.oid = to_regclass('public.' || lt.t)
+       WHERE c.oid IS NOT NULL AND (
+         NOT c.relrowsecurity
+         OR EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = lt.t)
+         OR has_table_privilege('anon', c.oid, 'SELECT') OR has_table_privilege('authenticated', c.oid, 'SELECT')
+         OR has_table_privilege('anon', c.oid, 'INSERT') OR has_table_privilege('authenticated', c.oid, 'INSERT')
+         OR has_table_privilege('anon', c.oid, 'UPDATE') OR has_table_privilege('authenticated', c.oid, 'UPDATE')
+         OR has_table_privilege('anon', c.oid, 'DELETE') OR has_table_privilege('authenticated', c.oid, 'DELETE')
+       )
+    ) AS legacy_lock_problems,
+    -- Section 7: one open payment order per entitlement partial unique index.
+    (CASE WHEN EXISTS (
+      SELECT 1 FROM pg_index i
+       WHERE i.indexrelid = to_regclass('public.certificate_payment_orders_one_open_per_entitlement')
+         AND i.indisunique AND i.indpred IS NOT NULL
+    ) THEN 0 ELSE 1 END) AS partial_index_problems,
+    -- Section 7: every named constraint exists.
+    (
+      SELECT count(*)
+        FROM (VALUES
+          ('certificate_coupons_code_unique'),
+          ('certificate_coupons_window_check'),
+          ('certificate_entitlements_internship_unique'),
+          ('certificate_coupon_redemptions_entitlement_unique'),
+          ('certificate_coupon_redemptions_once_per_coupon'),
+          ('certificate_payment_orders_merchant_order_unique'),
+          ('certificate_payment_orders_cf_order_unique'),
+          ('certificate_payment_events_dedupe_unique'),
+          ('internships_certificate_cohort_check'),
+          ('internships_certificate_cohort_fkey')
+        ) AS co(conname)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM pg_constraint con
+          WHERE con.conname = co.conname AND con.connamespace = 'public'::regnamespace
+       )
+    ) AS constraint_problems,
+    -- Section 7: exact function-body / trigger / constraint-definition contracts.
+    (
+      CASE WHEN to_regprocedure('public.verify_certificate(text)') IS NULL THEN 1
+           WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) LIKE '%Certificate Verified%'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) LIKE '%Invalid Certificate%'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) LIKE '%i.certificate_code = v_code%'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) LIKE '%i.certificate_status = ''issued''%'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) LIKE '%i.status IN (''active'', ''completed'')%'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) !~* '(certificate_revoke_reason|certificate_revoked_at|certificate_revoked_by|certificate_audit_log)'
+            AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.verify_certificate(text)')) !~* '\m(insert|update|delete)\M'
+           THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.issue_certificate(uuid)') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.issue_certificate(uuid)')) LIKE '%replace(gen_random_uuid()::text, ''-'', '''')%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.issue_certificate(uuid)')) LIKE '%YRNT-CERT-%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.issue_certificate(uuid)')) LIKE '%EXCEPTION WHEN unique_violation%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.issue_certificate(uuid)')) ~* 'LOOP'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.issue_certificate(uuid)')) !~* 'substring\s*\(\s*gen_random_uuid\(\)::text\s*,\s*1\s*,\s*8\s*\)'
+             THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.reissue_certificate(uuid)') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.reissue_certificate(uuid)')) LIKE '%replace(gen_random_uuid()::text, ''-'', '''')%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.reissue_certificate(uuid)')) LIKE '%YRNT-CERT-%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.reissue_certificate(uuid)')) LIKE '%EXCEPTION WHEN unique_violation%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.reissue_certificate(uuid)')) ~* 'LOOP'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.reissue_certificate(uuid)')) !~* 'substring\s*\(\s*gen_random_uuid\(\)::text\s*,\s*1\s*,\s*8\s*\)'
+             THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.protect_certificate_fields()') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.protect_certificate_fields()')) LIKE '%TG_OP = ''INSERT''%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.protect_certificate_fields()')) LIKE '%NEW.certificate_status := ''none''%'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.protect_certificate_fields()')) LIKE '%NEW.certificate_code := NULL%'
+              AND COALESCE((
+                SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t
+                  JOIN pg_class c ON c.oid = t.tgrelid
+                 WHERE c.relnamespace = 'public'::regnamespace AND c.relname = 'internships'
+                   AND t.tgname = 'protect_certificate_fields' AND NOT t.tgisinternal
+              ), '') ~* 'BEFORE INSERT OR UPDATE ON public\.internships'
+              AND COALESCE((
+                SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t
+                  JOIN pg_class c ON c.oid = t.tgrelid
+                 WHERE c.relnamespace = 'public'::regnamespace AND c.relname = 'internships'
+                   AND t.tgname = 'protect_certificate_fields' AND NOT t.tgisinternal
+              ), '') ~* 'protect_certificate_fields\(\)'
+             THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.certificate_state_json(uuid)') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'tasks_approved'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'tasks_required'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'tasks_remaining'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'tasks_complete'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'payment_allowed'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.certificate_state_json(uuid)')) ~* 'v_approved >= v_required'
+             THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.prepare_certificate_payment_order(uuid)') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.prepare_certificate_payment_order(uuid)')) ~* 'TASKS_INCOMPLETE'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.prepare_certificate_payment_order(uuid)')) ~* 'v_approved < v_required'
+             THEN 0 ELSE 1 END
+      + CASE WHEN to_regprocedure('public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)') IS NULL THEN 1
+             WHEN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)')) ~* 'PAYMENT_SUCCESS_RECONCILIATION'
+              AND (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.record_certificate_payment_event(text, text, text, text, text, text, integer, text, jsonb)')) ~* 'PAYMENT_SUCCESS_WEBHOOK'
+             THEN 0 ELSE 1 END
+    ) AS function_body_problems,
+    -- Section 7: cohort check constraint + optional coupon expiry + window constraint.
+    (CASE
+      WHEN to_regclass('public.internships') IS NULL THEN 1
+      WHEN EXISTS (
+        SELECT 1 FROM pg_constraint con
+         WHERE con.conrelid = 'public.internships'::regclass
+           AND con.conname = 'internships_certificate_cohort_check'
+           AND pg_get_constraintdef(con.oid) LIKE '%legacy%'
+           AND pg_get_constraintdef(con.oid) LIKE '%2027%'
+      ) THEN 0 ELSE 1
+    END)
+    + (CASE WHEN EXISTS (
+        SELECT 1 FROM information_schema.columns c
+         WHERE c.table_schema = 'public' AND c.table_name = 'certificate_coupons'
+           AND c.column_name = 'expires_at' AND c.is_nullable = 'YES'
+      ) THEN 0 ELSE 1 END)
+    + (CASE WHEN EXISTS (
+        SELECT 1 FROM pg_constraint con
+         WHERE con.conrelid = to_regclass('public.certificate_coupons')
+           AND con.conname = 'certificate_coupons_window_check'
+           AND pg_get_constraintdef(con.oid) ~* 'expires_at IS NULL.*OR.*expires_at > valid_from'
+      ) THEN 0 ELSE 1 END) AS schema_definition_problems,
+    -- Section 8: every post-apply data invariant.
+    (
+      CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
+           ELSE ((xpath('/row/c/text()', query_to_xml(
+             $q$SELECT count(*) AS c FROM public.internships i
+                  LEFT JOIN public.certificate_entitlements e ON e.internship_id = i.id
+                 WHERE e.id IS NULL$q$, false, true, '')))[1]::text)::int
+      END
+      + CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
+             ELSE ((xpath('/row/c/text()', query_to_xml(
+               $q$SELECT count(*) AS c FROM public.internships i
+                    JOIN public.profiles p ON p.id = i.student_id
+                    JOIN public.certificate_entitlements e ON e.internship_id = i.id
+                   WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+                     AND NOT (e.cohort = 'legacy' AND e.status = 'settled'
+                              AND e.settlement_source = 'legacy_free'
+                              AND e.amount_payable_paise = 0 AND e.amount_paid_paise = 0)$q$,
+               false, true, '')))[1]::text)::int
+      END
+      + CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
+             ELSE ((xpath('/row/c/text()', query_to_xml(
+               $q$SELECT count(*) AS c FROM public.internships i
+                    JOIN public.profiles p ON p.id = i.student_id
+                    JOIN public.certificate_entitlements e ON e.internship_id = i.id
+                   WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
+                     AND (p.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
+                     AND NOT (i.certificate_cohort = '2027' AND e.cohort = '2027')$q$,
+               false, true, '')))[1]::text)::int
+      END
+      + CASE WHEN to_regclass('public.certificate_pricing_policies') IS NULL
+               OR to_regclass('public.certificate_cohorts') IS NULL THEN 1
+             ELSE ((xpath('/row/c/text()', query_to_xml(
+               $q$SELECT (
+                    (SELECT count(*) FROM (VALUES ('legacy_free_v1', 0, 'INR', true), ('paid_99_v1', 9900, 'INR', true)) AS v(id, amt, cur, active)
+                      LEFT JOIN public.certificate_pricing_policies p ON p.id = v.id
+                      WHERE p.id IS NULL OR p.amount_paise <> v.amt OR p.currency <> v.cur OR p.active <> v.active)
+                    +
+                    (SELECT count(*) FROM (VALUES ('legacy', 'legacy_free_v1'), ('2027', 'paid_99_v1')) AS v(code, policy_id)
+                      LEFT JOIN public.certificate_cohorts c ON c.code = v.code
+                      WHERE c.code IS NULL OR c.pricing_policy_id <> v.policy_id)
+                  ) AS c$q$, false, true, '')))[1]::text)::int
+      END
+    ) AS post_data_problems,
+    -- Sections 2/5-7: certificate-code format and unique index readiness.
+    (CASE WHEN to_regclass('public.internships') IS NULL THEN 1
+          ELSE ((xpath('/row/c/text()', query_to_xml(
+            $q$SELECT count(*) AS c FROM public.internships i
+               WHERE to_jsonb(i) ->> 'certificate_code' IS NOT NULL
+                 AND (to_jsonb(i) ->> 'certificate_code') !~ '^[A-Z0-9][A-Z0-9-]{3,63}$'$q$,
+            false, true, '')))[1]::text)::int
+     END) AS historical_format_problems,
+    (CASE WHEN to_regclass('public.internships') IS NULL THEN 1
+          WHEN EXISTS (
+            SELECT 1 FROM pg_index i
+              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+             WHERE i.indrelid = 'public.internships'::regclass
+               AND i.indisunique AND i.indnkeyatts = 1
+               AND i.indpred IS NULL AND i.indexprs IS NULL
+               AND a.attname = 'certificate_code'
+          ) THEN 0 ELSE 1
+     END) AS certificate_code_index_problems
+),
+extra_gate AS (
+  SELECT ec.*,
+         (ec.table_problems + ec.function_problems + ec.trigger_problems
+          + ec.financial_table_problems + ec.audit_problems + ec.legacy_lock_problems
+          + ec.partial_index_problems + ec.constraint_problems
+          + ec.function_body_problems + ec.schema_definition_problems
+          + ec.post_data_problems + ec.historical_format_problems
+          + ec.certificate_code_index_problems) AS total_problems
+    FROM extra_checks ec
 ),
 post_catalog AS (
   SELECT
@@ -968,14 +1295,19 @@ SELECT '9_GATES_SUMMARY' AS section,
          WHEN p.present_new_only_objects > 0 THEN 'NO_GO'
          ELSE 'GO'
        END AS status,
-       format('applied=%s; missing_baseline=%s; duplicate_code_groups=%s; new_only_objects_present=%s; post_catalog_missing=%s; rls_policy_problems=%s; audit_problems=%s; verify_body_problem=%s; cert_id_generator_problems=%s; payment_fix_problems=%s; post_data_problems=%s',
+       format('applied=%s; missing_baseline=%s; duplicate_code_groups=%s; new_only_objects_present=%s; post_catalog_missing=%s; rls_policy_problems=%s; audit_problems=%s; verify_body_problem=%s; cert_id_generator_problems=%s; payment_fix_problems=%s; post_data_problems=%s; extra_post_problems=%s [tables=%s functions=%s triggers=%s financial=%s audit=%s legacy=%s index=%s constraints=%s bodies=%s schema=%s data=%s format=%s code_index=%s]',
               COALESCE(a.applied_count::text, 'unknown'),
               b.missing_tables + b.missing_columns + b.missing_functions,
               d.duplicate_groups, p.present_new_only_objects,
               pc.missing_catalog_objects, pc.rls_policy_problems, pc.audit_problems,
-              pc.verify_body_problem, pc.cert_id_generator_problems, pc.payment_fix_problems, pd.post_data_problems) AS detail
+              pc.verify_body_problem, pc.cert_id_generator_problems, pc.payment_fix_problems, pd.post_data_problems,
+              ec.total_problems, ec.table_problems, ec.function_problems, ec.trigger_problems,
+              ec.financial_table_problems, ec.audit_problems, ec.legacy_lock_problems,
+              ec.partial_index_problems, ec.constraint_problems, ec.function_body_problems,
+              ec.schema_definition_problems, ec.post_data_problems, ec.historical_format_problems,
+              ec.certificate_code_index_problems) AS detail
 FROM applied a CROSS JOIN baseline b CROSS JOIN data d CROSS JOIN present_new p
-CROSS JOIN post_catalog pc CROSS JOIN post_data pd
+CROSS JOIN post_catalog pc CROSS JOIN post_data pd CROSS JOIN extra_gate ec
 UNION ALL
 SELECT '9_GATES_SUMMARY',
        format('POST_APPLY_GATE=%s',
@@ -985,7 +1317,7 @@ SELECT '9_GATES_SUMMARY',
            WHEN pc.missing_catalog_objects > 0 OR pc.rls_policy_problems > 0
              OR pc.audit_problems > 0 OR pc.verify_body_problem > 0
              OR pc.cert_id_generator_problems > 0 OR pc.payment_fix_problems > 0
-             OR pd.post_data_problems > 0
+             OR pd.post_data_problems > 0 OR ec.total_problems > 0
              OR d.duplicate_groups > 0 OR b.missing_tables + b.missing_columns + b.missing_functions > 0
              THEN 'FAIL_SEE_SECTIONS_5_TO_8'
            ELSE 'PASS'
@@ -996,16 +1328,21 @@ SELECT '9_GATES_SUMMARY',
          WHEN pc.missing_catalog_objects > 0 OR pc.rls_policy_problems > 0
            OR pc.audit_problems > 0 OR pc.verify_body_problem > 0
            OR pc.cert_id_generator_problems > 0 OR pc.payment_fix_problems > 0
-           OR pd.post_data_problems > 0
+           OR pd.post_data_problems > 0 OR ec.total_problems > 0
            OR d.duplicate_groups > 0 OR b.missing_tables + b.missing_columns + b.missing_functions > 0
            THEN 'FAIL'
          ELSE 'PASS'
        END AS status,
-       format('applied=%s/6; missing_baseline=%s; duplicate_code_groups=%s; post_catalog_missing=%s; rls_policy_problems=%s; audit_problems=%s; verify_body_problem=%s; cert_id_generator_problems=%s; payment_fix_problems=%s; post_data_problems=%s',
+       format('applied=%s/6; missing_baseline=%s; duplicate_code_groups=%s; post_catalog_missing=%s; rls_policy_problems=%s; audit_problems=%s; verify_body_problem=%s; cert_id_generator_problems=%s; payment_fix_problems=%s; post_data_problems=%s; extra_post_problems=%s [tables=%s functions=%s triggers=%s financial=%s audit=%s legacy=%s index=%s constraints=%s bodies=%s schema=%s data=%s format=%s code_index=%s]',
               COALESCE(a.applied_count::text, 'unknown'),
               b.missing_tables + b.missing_columns + b.missing_functions,
               d.duplicate_groups, pc.missing_catalog_objects,
               pc.rls_policy_problems, pc.audit_problems, pc.verify_body_problem,
-              pc.cert_id_generator_problems, pc.payment_fix_problems, pd.post_data_problems) AS detail
+              pc.cert_id_generator_problems, pc.payment_fix_problems, pd.post_data_problems,
+              ec.total_problems, ec.table_problems, ec.function_problems, ec.trigger_problems,
+              ec.financial_table_problems, ec.audit_problems, ec.legacy_lock_problems,
+              ec.partial_index_problems, ec.constraint_problems, ec.function_body_problems,
+              ec.schema_definition_problems, ec.post_data_problems, ec.historical_format_problems,
+              ec.certificate_code_index_problems) AS detail
 FROM applied a CROSS JOIN baseline b CROSS JOIN data d CROSS JOIN present_new p
-CROSS JOIN post_catalog pc CROSS JOIN post_data pd;
+CROSS JOIN post_catalog pc CROSS JOIN post_data pd CROSS JOIN extra_gate ec;

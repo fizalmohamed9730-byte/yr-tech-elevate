@@ -1,10 +1,12 @@
 # DRAFT — `src/routes/refund-policy.tsx` wording review
 
-**Status:** draft only; the live page is unchanged. See `README.md` for the
-business rules and open items. This is the most sensitive page: it must match
-the actual payment/refund operation (Cashfree, manual refunds through the
-Cashfree dashboard at launch) and should be approved by the owner (ideally with
-legal review) before publishing.
+**Status:** owner decisions applied to the local `src/routes/refund-policy.tsx`
+in Phase 2 (29 December 2026); not yet deployed to production. This file is
+retained as the review record. See `README.md` for the confirmed rules, owner
+decisions and remaining legal items. This is the most sensitive page: it must
+match the actual payment/refund operation (Cashfree, manual review and refunds
+through the Cashfree dashboard at launch) and should be approved by the owner
+(ideally with legal review) before production publication.
 
 ## A. Meta + header
 
@@ -86,8 +88,9 @@ Proposed:
 > account dashboard. {COMPANY.name} will never ask you to transfer money to a
 > personal UPI ID or bank account, and will never ask for your OTP, UPI PIN,
 > CVV, or card password. Any request for such a payment that claims to come from
-> {COMPANY.name} is not authorised by us. [LEGAL REVIEW: confirm wording on
-> whether ₹99 is inclusive of applicable taxes, and invoice requirements.]
+> {COMPANY.name} is not authorised by us. The ₹99 fee is inclusive of
+> applicable taxes; no separate GST invoice promise is currently published
+> pending owner/legal confirmation of invoice requirements.
 
 ## E. Section 3 — Cancellation (replace section, and add a refund eligibility section before it or after it)
 
@@ -115,12 +118,11 @@ Proposed new section — **Refunds** (replaces the old "No refunds apply" idea):
 >    (for example, a failed checkout where money left your account), the bank or
 >    payment gateway normally reverses it automatically. If it is not reversed,
 >    contact us with the payment details and we will raise it with Cashfree.
-> 3. **Paid but certificate not issued.** If you paid the ₹99 certificate fee,
->    no certificate has been issued to you, and you request a refund before the
->    certificate is issued, you may be eligible for a refund. [OWNER/LEGAL
->    DECISION: confirm whether this is a guaranteed refund or a discretionary
->    refund; the draft below assumes a guaranteed refund when the student has
->    not received a certificate.]
+> 3. **Paid before a certificate was issued.** If you paid the ₹99 certificate
+>    fee and a certificate has not yet been issued to you, you may request a
+>    refund before issuance. These requests are reviewed case-by-case at
+>    {COMPANY.name}'s discretion; a refund before issuance is not guaranteed.
+>    (Owner decision: discretionary pre-issuance review.)
 >
 > **When a refund is not due.** A payment is not refundable merely because you
 > did not complete the internship tasks, received an unfavourable review or
@@ -136,14 +138,15 @@ Proposed new section — **Refunds** (replaces the old "No refunds apply" idea):
 > for the request. Do not send your card number, UPI PIN, OTP or password. We
 > may ask for reasonable details to verify the payment.
 >
-> **Refund timelines.** {COMPANY.name} aims to review complete refund requests
-> within 7 business days and to initiate approved refunds through Cashfree's
-> merchant dashboard in the same period. After Cashfree processes the refund,
-> the amount typically reaches the original payment method within 5–10 business
-> days, depending on your bank or card issuer. Refunds are always subject to
-> the original payment's successful settlement with Cashfree. [OWNER/LEGAL
-> REVIEW: confirm these service levels fit actual operations, including during
-> launch when refunds are processed manually through the Cashfree dashboard.]
+> **Review and refund timelines.** {COMPANY.name} aims to review complete
+> refund requests as soon as practicable. Approved refunds are submitted
+> through Cashfree Payments. After Cashfree processes a refund, the amount is
+> returned to the original payment method, and the time it takes to appear
+> depends on your bank or card issuer. We do not promise a fixed review or
+> credit timeline. Refunds are subject to the original payment's successful
+> settlement with Cashfree. (Owner decision: reasonable time, no fixed SLA.)
+> Duplicate and erroneous payments are reviewed manually and, once verified,
+> refunded; no automatic refund is promised.
 
 ## F. Section 4 — Certificate Issuance (replace)
 
@@ -166,16 +169,15 @@ Proposed new section — **Refunds** (replaces the old "No refunds apply" idea):
 
 Keep the existing Contact Support Desk button and `mailto:{COMPANY.email}` link.
 
-## Reviewer notes / decisions needed
+## Reviewer notes / decisions (resolved by owner, 29 December 2026)
 
-- [ ] Is the fee ₹99 inclusive of taxes? If not, the displayed payable amount
-      could differ from ₹99 and the policy/code/UI must say so.
-- [ ] Confirm refund rule when a student paid before issuance and then stops or
-      is not issued. The draft commits to a refund; the alternative is a
-      discretionary review. This must match how admins will actually operate
-      manual Cashfree-dashboard refunds.
-- [ ] Confirm the 7 business-day approval and 5–10 business-day credit
-      statements (or soften to "reasonable time").
-- [ ] Do not promise automatic refunds — at launch, duplicate payments are
-      flagged for manual review and refunded via the Cashfree dashboard.
-- [ ] Update "Last updated" and version only on the day the wording goes live.
+- [x] The ₹99 fee is inclusive of applicable taxes.
+- [x] Refund before issuance is discretionary and case-by-case, not guaranteed.
+- [x] Refund review is in reasonable time with no fixed SLA; approved refunds
+      are submitted through Cashfree and bank/issuer posting time varies.
+- [x] Duplicate and erroneous payments are reviewed manually and refunded once
+      verified; no automatic refund is promised.
+- [x] The local page badge reads "Last updated: December 2026" / Version 4.0.
+- [ ] Remaining before production publication: GST invoice requirement (if
+      any), legal entity/grievance details, and verified Cashfree legal links.
+      See `README.md`.

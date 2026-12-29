@@ -15,6 +15,7 @@ export const CASHFREE_PRODUCTION_BASE_URL = "https://api.cashfree.com/pg";
 export const CASHFREE_CHECKOUT_SCRIPT_URL = "https://sdk.cashfree.com/js/v3/cashfree.js";
 export const CERTIFICATE_FEE_PAISE = 9900;
 export const CERTIFICATE_FEE_CURRENCY = "INR";
+export const CANONICAL_PRODUCTION_ORIGIN = "https://www.yrnovatech.in";
 
 export type CashfreeMode = "sandbox" | "production";
 
@@ -935,6 +936,7 @@ export interface RequestLike {
 function validOrigin(value: string): string | null {
   try {
     const url = new URL(value);
+    if (url.username || url.password) return null;
     if (url.protocol === "https:") return url.origin;
     if (url.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname)) {
       return url.origin;
@@ -945,36 +947,60 @@ function validOrigin(value: string): string | null {
   return null;
 }
 
-/**
- * Resolve a trusted public origin for Cashfree return URLs without relying on
- * an arbitrary Host header: VITE_SITE_URL (when configured) -> VERCEL_URL ->
- * localhost development origin -> canonical production origin.
- */
-export function resolveAppOrigin(
-  request: RequestLike,
-  env: Record<string, string | undefined> = process.env,
-): string {
-  const configured = cleanEnvValue(env.VITE_SITE_URL);
-  if (configured) {
-    const origin = validOrigin(configured);
-    if (origin) return origin;
-  }
-
-  const vercelUrl = cleanEnvValue(env.VERCEL_URL).replace(/^https?:\/\//i, "");
-  if (vercelUrl && /^[A-Za-z0-9.-]+(?::\d+)?$/.test(vercelUrl)) {
-    return `https://${vercelUrl}`;
-  }
-
+function localRequestOrigin(request: RequestLike): string | null {
   try {
     const reqUrl = new URL(request.url);
     if (/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(reqUrl.hostname)) {
       return reqUrl.origin;
     }
   } catch {
-    // fall through to canonical origin
+    // ignore malformed request URLs
+  }
+  return null;
+}
+
+/**
+ * Resolve a trusted public origin for Cashfree return and webhook URLs.
+ *
+ * Production (CASHFREE_ENV=production) requires an explicit VITE_SITE_URL that
+ * resolves to the canonical HTTPS origin https://www.yrnovatech.in. Preview and
+ * sandbox environments require an explicit VITE_SITE_URL for non-local
+ * callbacks; localhost development may use the local request origin. Arbitrary
+ * Host headers and VERCEL_URL are never trusted for payment callbacks.
+ */
+export function resolveAppOrigin(
+  request: RequestLike,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const mode = getCashfreeMode(env);
+  const configured = cleanEnvValue(env.VITE_SITE_URL);
+  const configuredOrigin = configured ? validOrigin(configured) : null;
+
+  if (configured && !configuredOrigin) {
+    throw new CashfreeConfigError(
+      "VITE_SITE_URL must be an HTTPS origin (or a localhost HTTP origin for local sandbox development).",
+      ["VITE_SITE_URL"],
+    );
   }
 
-  return "https://yrnovatech.in";
+  if (mode === "production") {
+    if (configuredOrigin !== CANONICAL_PRODUCTION_ORIGIN) {
+      throw new CashfreeConfigError(
+        `Production payments require VITE_SITE_URL=${CANONICAL_PRODUCTION_ORIGIN}.`,
+        ["VITE_SITE_URL"],
+      );
+    }
+    return CANONICAL_PRODUCTION_ORIGIN;
+  }
+
+  if (configuredOrigin) return configuredOrigin;
+
+  const localOrigin = localRequestOrigin(request);
+  if (localOrigin) return localOrigin;
+
+  throw new CashfreeConfigError("VITE_SITE_URL is required for non-local payment callbacks.", [
+    "VITE_SITE_URL",
+  ]);
 }
 
 export function buildCertificateReturnUrl(origin: string): string {

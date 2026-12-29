@@ -71,7 +71,7 @@ const internshipFaqs: InternshipFaq[] = [
   },
   {
     q: "How much does the internship cost?",
-    a: "Registration, participation and certificate issuance are completely free. There are no payment steps, no processing fees and no hidden charges at any stage of the program.",
+    a: "Registration and participation are completely free for everyone. A one-time certificate fee of ₹99, inclusive of applicable taxes, applies only to students who register between 1 January 2027 and 31 December 2027 (IST), unless a valid 100% waiver coupon is applied. The fee becomes payable only after all required tasks are approved. Students who registered before 1 January 2027, and students who register on or after 1 January 2028, receive their certificate free of charge. There are no other charges.",
   },
 ];
 
@@ -84,7 +84,7 @@ export const Route = createFileRoute("/internship")({
       {
         name: "description",
         content:
-          "A detailed guide to the YR NOVATECH online project-based internship: 6 engineering domains, 1/2/3-month durations, how tasks are submitted and approved, and public certificate verification. The program is completely free.",
+          "A detailed guide to the YR NOVATECH online project-based internship: 6 engineering domains, 1/2/3-month durations, how tasks are submitted and approved, and public certificate verification. Registration and participation are free; a one-time ₹99 certificate fee applies only to students who register between 1 January 2027 and 31 December 2027 (IST).",
       },
       {
         property: "og:title",
@@ -93,7 +93,7 @@ export const Route = createFileRoute("/internship")({
       {
         property: "og:description",
         content:
-          "How the YR NOVATECH internship works: domains, durations, task submissions, admin review, certificate issuance and verification — all completely free.",
+          "How the YR NOVATECH internship works: domains, durations, task submissions, admin review, certificate issuance and verification. Registration is free; a ₹99 certificate fee applies only to students registering between 1 January 2027 and 31 December 2027.",
       },
       { property: "og:url", content: "https://yrnovatech.in/internship" },
     ],
@@ -291,8 +291,8 @@ const certificateSteps = [
   },
   {
     icon: ShieldCheck,
-    title: "Admin reviews and releases",
-    desc: "Once every required task is approved, the admin reviews your record and releases your certificate. There is no fee at any stage.",
+    title: "Certificate fee requirement",
+    desc: "Students who registered between 1 January 2027 and 31 December 2027 pay a one-time ₹99 certificate fee (inclusive of applicable taxes) after all required tasks are approved, unless a valid 100% waiver coupon applies. Students who registered before 1 January 2027 or from 1 January 2028 onward pay nothing.",
   },
   {
     icon: Award,
@@ -954,12 +954,12 @@ function Internship() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 max-w-6xl mx-auto">
-          {/* Free certification process */}
+          {/* Certificate fee and process */}
           <Card className="p-6 border border-border bg-card rounded-2xl">
             <div className="flex items-center gap-2.5 mb-4">
               <Wallet className="h-5 w-5 text-primary" />
               <h3 className="font-semibold text-base text-foreground">
-                Free certification process
+                Certificate process and fee
               </h3>
             </div>
 
@@ -969,7 +969,11 @@ function Internship() {
                 <span className="font-semibold text-foreground">Free</span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Certificate issuance</span>
+                <span className="text-muted-foreground">Certificate (2027 registrants)</span>
+                <span className="font-semibold text-foreground">₹99 once, if due</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Certificate (all other registrants)</span>
                 <span className="font-semibold text-foreground">Free</span>
               </div>
               <div className="flex justify-between gap-4">
@@ -992,8 +996,11 @@ function Internship() {
                   2
                 </span>
                 <span>
-                  Once all required tasks are approved, an admin reviews your record and releases your
-                  certificate.
+                  Once all required tasks are approved, settle any certificate fee that applies.
+                  Students who registered between 1 January 2027 and 31 December 2027 (IST) pay a
+                  one-time ₹99, inclusive of applicable taxes, through Cashfree from the dashboard,
+                  unless a valid 100% waiver coupon reduces it to ₹0. All other registrants pay
+                  nothing.
                 </span>
               </li>
               <li className="flex gap-2.5 text-sm text-muted-foreground leading-relaxed">
@@ -1001,8 +1008,9 @@ function Internship() {
                   3
                 </span>
                 <span>
-                  Download your certificate with a unique, publicly verifiable code. No fee is
-                  collected at any stage.
+                  An admin reviews your record and releases your certificate. Download it with a
+                  unique, publicly verifiable code. A paid or waived entitlement covers the
+                  certificate and any later re-issue after revocation at no additional cost.
                 </span>
               </li>
             </ol>
@@ -1062,7 +1070,7 @@ function Internship() {
         <SectionHeading
           eyebrow="How to Apply"
           title="Application Process"
-          description="Five steps from signup to your first task. Registration, participation and certification are completely free."
+          description="Five steps from signup to your first task. Registration and participation are free; a one-time ₹99 certificate fee applies only to students who register between 1 January 2027 and 31 December 2027 (IST), unless waived by a valid coupon."
         />
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 max-w-6xl mx-auto">

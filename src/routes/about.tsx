@@ -207,7 +207,7 @@ const legalCards = [
     icon: RotateCcw,
     title: "Refund & Cancellation Policy",
     description:
-      "The internship is free — no payments are collected, so no fees are charged and no refunds apply.",
+      "Registration and participation are free. A ₹99 certificate fee applies only to students who register between 1 January 2027 and 31 December 2027. Read how coupons, payments and refunds work.",
     to: "/refund-policy",
   },
 ];

@@ -195,8 +195,8 @@ test("buildCashfreeOrderPayload builds an exact INR order from paise", () => {
       email: " asha@example.com ",
       phone: "+91 98765 43210",
     },
-    returnUrl: "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
-    notifyUrl: "https://yrnovatech.in/api/webhooks/cashfree",
+    returnUrl: "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+    notifyUrl: "https://www.yrnovatech.in/api/webhooks/cashfree",
   });
 
   assert.deepEqual(payload, {
@@ -210,8 +210,8 @@ test("buildCashfreeOrderPayload builds an exact INR order from paise", () => {
       customer_phone: "+919876543210",
     },
     order_meta: {
-      return_url: "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
-      notify_url: "https://yrnovatech.in/api/webhooks/cashfree",
+      return_url: "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+      notify_url: "https://www.yrnovatech.in/api/webhooks/cashfree",
     },
     order_note: "YR NOVATECH certificate fee",
     order_tags: { product: "certificate" },
@@ -224,7 +224,7 @@ test("buildCashfreeOrderPayload sanitizes absent customer details and omits empt
     amountPaise: 9900,
     currency: "INR",
     customer: { studentId: "!!!", fullName: "   ", email: "", phone: "123" },
-    returnUrl: "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+    returnUrl: "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
   });
   assert.equal(payload.customer_details.customer_id, "yrnovatechstudent");
   assert.equal(payload.customer_details.customer_name, null);
@@ -239,7 +239,7 @@ test("buildCashfreeOrderPayload enforces server-side amount, currency, order id 
     amountPaise: 9900,
     currency: "INR",
     customer: { studentId: "student-1" },
-    returnUrl: "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+    returnUrl: "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
   };
   assert.throws(() => buildCashfreeOrderPayload({ ...base, merchantOrderId: "ab" }));
   assert.throws(() => buildCashfreeOrderPayload({ ...base, merchantOrderId: "bad id!" }));
@@ -553,8 +553,8 @@ const PAYLOAD = buildCashfreeOrderPayload({
   amountPaise: 9900,
   currency: "INR",
   customer: { studentId: "student-1", fullName: "Asha", email: "asha@example.com" },
-  returnUrl: "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
-  notifyUrl: "https://yrnovatech.in/api/webhooks/cashfree",
+  returnUrl: "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+  notifyUrl: "https://www.yrnovatech.in/api/webhooks/cashfree",
 });
 
 function fakeFetch({ status = 200, body, throws } = {}) {
@@ -697,40 +697,87 @@ test("createCashfreeOrder maps network failures and timeouts to CashfreeApiError
 /* Origin + return URL                                                        */
 /* -------------------------------------------------------------------------- */
 
-test("resolveAppOrigin prefers VITE_SITE_URL, then VERCEL_URL, then localhost, then canonical", () => {
-  const prodRequest = { url: "https://preview-123.vercel.app/api/webhooks/cashfree" };
+test("resolveAppOrigin requires explicit trusted origins and canonical HTTPS in production", () => {
+  const previewRequest = { url: "https://preview-123.vercel.app/api/webhooks/cashfree" };
+  const localRequest = { url: "http://localhost:5173/api/webhooks/cashfree" };
+  const isConfigError = (error) => {
+    assert.ok(error instanceof CashfreeConfigError);
+    assert.deepEqual(error.missing, ["VITE_SITE_URL"]);
+    return true;
+  };
 
+  // Production requires VITE_SITE_URL to resolve to the canonical HTTPS origin.
   assert.equal(
-    resolveAppOrigin(prodRequest, { VITE_SITE_URL: "https://www.yrnovatech.in/" }),
+    resolveAppOrigin(previewRequest, {
+      CASHFREE_ENV: "production",
+      VITE_SITE_URL: "https://www.yrnovatech.in/",
+    }),
     "https://www.yrnovatech.in",
   );
-  // Non-HTTPS or non-localhost configured origins are ignored for return URLs.
   assert.equal(
-    resolveAppOrigin(prodRequest, {
-      VITE_SITE_URL: "http://yrnovatech.in",
-      VERCEL_URL: "preview-123.vercel.app",
+    resolveAppOrigin(localRequest, {
+      CASHFREE_ENV: "production",
+      VITE_SITE_URL: "https://www.yrnovatech.in",
     }),
-    "https://preview-123.vercel.app",
-  );
-  assert.equal(
-    resolveAppOrigin(prodRequest, { VITE_SITE_URL: "javascript:alert(1)" }),
-    "https://yrnovatech.in",
-  );
-  assert.equal(
-    resolveAppOrigin(prodRequest, { VERCEL_URL: "https://preview-abc.vercel.app/" }),
-    "https://yrnovatech.in",
-  );
-  assert.equal(resolveAppOrigin(prodRequest, {}), "https://yrnovatech.in");
-  // Host headers on arbitrary requests never influence the origin.
-  assert.equal(
-    resolveAppOrigin({ url: "https://evil.example/api/webhooks/cashfree" }, {}),
-    "https://yrnovatech.in",
+    "https://www.yrnovatech.in",
   );
 
+  // Production never falls back to VERCEL_URL, localhost, the request host, or the apex domain.
+  for (const env of [
+    { CASHFREE_ENV: "production" },
+    { CASHFREE_ENV: "production", VERCEL_URL: "preview-123.vercel.app" },
+    { CASHFREE_ENV: "production", VITE_SITE_URL: "https://yrnovatech.in" },
+    { CASHFREE_ENV: "production", VITE_SITE_URL: "http://www.yrnovatech.in" },
+    { CASHFREE_ENV: "production", VITE_SITE_URL: "https://www.yrnovatech.in.evil.example" },
+    { CASHFREE_ENV: "production", VITE_SITE_URL: "https://user:pass@www.yrnovatech.in" },
+  ]) {
+    assert.throws(() => resolveAppOrigin(previewRequest, env), isConfigError);
+    assert.throws(() => resolveAppOrigin(localRequest, env), isConfigError);
+  }
+
+  // Non-production accepts an explicit trusted HTTPS or localhost VITE_SITE_URL.
   assert.equal(
-    resolveAppOrigin({ url: "http://localhost:5173/api/webhooks/cashfree" }, {}),
+    resolveAppOrigin(previewRequest, { VITE_SITE_URL: "https://www.yrnovatech.in/" }),
+    "https://www.yrnovatech.in",
+  );
+  assert.equal(
+    resolveAppOrigin(previewRequest, { VITE_SITE_URL: "https://preview.example.com/some/path" }),
+    "https://preview.example.com",
+  );
+  assert.equal(
+    resolveAppOrigin(previewRequest, { VITE_SITE_URL: "http://localhost:5173/" }),
     "http://localhost:5173",
   );
+  assert.throws(
+    () => resolveAppOrigin(previewRequest, { VERCEL_URL: "preview-abc.vercel.app" }),
+    isConfigError,
+  );
+
+  // Invalid configured origins fail closed even outside production.
+  for (const bad of [
+    "http://yrnovatech.in",
+    "javascript:alert(1)",
+    "not a url",
+    "ftp://preview.example.com",
+    "https://user:pass@preview.example.com",
+  ]) {
+    assert.throws(() => resolveAppOrigin(previewRequest, { VITE_SITE_URL: bad }), (error) => {
+      assert.ok(error instanceof CashfreeConfigError);
+      return true;
+    });
+  }
+
+  // Non-local callbacks without VITE_SITE_URL fail closed; arbitrary request hosts are never used.
+  for (const env of [{}, { CASHFREE_ENV: "sandbox" }, { VERCEL_URL: "https://preview-abc.vercel.app/" }]) {
+    assert.throws(() => resolveAppOrigin(previewRequest, env), isConfigError);
+    assert.throws(
+      () => resolveAppOrigin({ url: "https://evil.example/api/webhooks/cashfree" }, env),
+      isConfigError,
+    );
+  }
+
+  // Local development may use the local request origin when VITE_SITE_URL is absent.
+  assert.equal(resolveAppOrigin(localRequest, {}), "http://localhost:5173");
   assert.equal(
     resolveAppOrigin({ url: "http://127.0.0.1:4173/api/webhooks/cashfree" }, {}),
     "http://127.0.0.1:4173",
@@ -739,8 +786,8 @@ test("resolveAppOrigin prefers VITE_SITE_URL, then VERCEL_URL, then localhost, t
 
 test("buildCertificateReturnUrl targets the certificate tab and keeps Cashfree placeholder", () => {
   assert.equal(
-    buildCertificateReturnUrl("https://yrnovatech.in/"),
-    "https://yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
+    buildCertificateReturnUrl("https://www.yrnovatech.in/"),
+    "https://www.yrnovatech.in/dashboard?tab=certificate&order_id={order_id}",
   );
   assert.equal(
     buildCertificateReturnUrl("http://localhost:5173"),
@@ -804,8 +851,8 @@ function fakeSequenceFetch(responses) {
 
 test("buildCashfreeNotifyUrl only emits an HTTPS webhook URL derived from the origin", () => {
   assert.equal(
-    buildCashfreeNotifyUrl("https://yrnovatech.in"),
-    "https://yrnovatech.in/api/webhooks/cashfree",
+    buildCashfreeNotifyUrl("https://www.yrnovatech.in"),
+    "https://www.yrnovatech.in/api/webhooks/cashfree",
   );
   assert.equal(
     buildCashfreeNotifyUrl("https://preview.example.com/some/path?x=1"),
@@ -817,7 +864,7 @@ test("buildCashfreeNotifyUrl only emits an HTTPS webhook URL derived from the or
   assert.equal(buildCashfreeNotifyUrl("not a url"), null);
   assert.equal(buildCashfreeNotifyUrl(""), null);
   assert.equal(buildCashfreeNotifyUrl(null), null);
-  assert.equal(PAYLOAD.order_meta.notify_url, "https://yrnovatech.in/api/webhooks/cashfree");
+  assert.equal(PAYLOAD.order_meta.notify_url, "https://www.yrnovatech.in/api/webhooks/cashfree");
 });
 
 test("buildCashfreeCustomerId sanitizes to Cashfree's accepted character space", () => {

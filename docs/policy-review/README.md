@@ -1,11 +1,14 @@
 # Policy wording drafts — CERTIFICATE FEE (2027 COHORT)
 
-**STATUS: DRAFT FOR REVIEW ONLY. NONE OF THIS IS PUBLISHED.**
-No file under `src/routes/` has been edited for policy wording. These drafts are
-reference text for the owner/legal reviewer to approve, edit and then paste into
-the real pages in a separate approved change.
+**STATUS: OWNER DECISIONS APPLIED TO LOCAL SOURCE (PHASE 2).**
+The public pages under `src/routes/` and the dashboard payment panel have been
+updated in the local working tree (29 December 2026) to match the confirmed
+rules and owner decisions below. Production has not been deployed or migrated;
+live publication still requires separate Phase 3 approval and an enabled,
+configured payment system.
 
 Prepared: 26 December 2026
+Owner decisions recorded: 29 December 2026
 Applies from: 1 January 2027 (IST) — the start of the ₹99 certificate-fee cohort
 
 ## Confirmed business rules these drafts reflect
@@ -30,19 +33,41 @@ Applies from: 1 January 2027 (IST) — the start of the ₹99 certificate-fee co
    duration to be approved**. The fee is a certificate fee, not a fee for
    applying, participating, or being guaranteed a certificate.
 
+## Owner decisions recorded (29 December 2026)
+
+- **No new profile-verification gate.** Paid eligibility remains cohort,
+  ownership, approved required tasks, and verified payment (or valid waiver).
+  Legacy and coupon-free entitlements are unaffected; no profile-verification
+  field, status, audit trail, or predicate is added.
+- **Tax-inclusive fee.** The ₹99 certificate fee includes applicable taxes.
+  No separate GST invoice promise is published because the invoice/legal
+  requirements are not yet confirmed.
+- **Discretionary pre-issuance refunds.** A student who paid before issuance
+  may request a refund; requests are reviewed case-by-case at YR NOVATECH's
+  discretion and are not guaranteed. Duplicate and verified erroneous payments
+  are reviewed manually and, once verified, refunded.
+- **Reasonable-time refunds, no fixed SLA.** Complete requests are reviewed as
+  soon as practicable. Approved refunds are submitted through Cashfree; the
+  time for the amount to appear depends on the bank or card issuer. No fixed
+  review or credit timeline is promised.
+- **Legacy entitlements unchanged.** Students registered before 1 January 2027
+  and students registering on or after 1 January 2028 pay no certificate fee.
+
 ## Files in this folder (one per public page)
 
-| Draft file | Real page (not modified) |
+| Draft file | Real page (local source updated in Phase 2 unless noted) |
 | --- | --- |
 | `faq.tsx.md` | `src/routes/faq.tsx` |
 | `refund-policy.tsx.md` | `src/routes/refund-policy.tsx` |
 | `terms-and-conditions.tsx.md` | `src/routes/terms-and-conditions.tsx` |
 | `about.tsx.md` | `src/routes/about.tsx` |
 | `internship.tsx.md` | `src/routes/internship.tsx` |
-| `privacy-policy.tsx.md` | `src/routes/privacy-policy.tsx` |
+| `privacy-policy.tsx.md` | `src/routes/privacy-policy.tsx` (not modified in Phase 2) |
 
-Each file lists the exact current wording to replace, the proposed replacement,
-and reviewer questions.
+The `refund-policy.tsx.md` review record has been updated with the owner
+decisions. The other draft files are retained as the original 26 December
+review reference; where they differ from the updated local pages, the owner
+decisions in this README and the updated local source govern.
 
 ## Editorial conventions used in the drafts
 
@@ -54,22 +79,26 @@ and reviewer questions.
   exact legal entity name shown in Cashfree's own terms before publishing it as a
   contracting party.
 
-## Open items requiring owner/legal sign-off before publishing
+## Remaining items requiring owner/legal sign-off before production publication
 
 - [ ] Exact legal entity name/address for YR NOVATECH and the grievance/contact
       officer details required under Indian consumer/e-commerce rules.
-- [ ] Whether ₹99 is inclusive of applicable taxes, and whether a GST invoice
-      must be issued.
-- [ ] Refund approval authority and service level (draft proposes 7 business days
-      for approval and 5–10 business days for crediting after Cashfree processes
-      the refund; bank timelines can vary).
-- [ ] Confirmed policy for a student who pays ₹99 but never completes the tasks
-      (see `refund-policy.tsx.md`).
-- [ ] Links to Cashfree's Privacy Policy and Terms must be verified before
-      publishing.
-- [ ] The public pages must not be switched to this wording before 1 January
-      2027 unless the owner decides to announce the upcoming fee earlier, and the
-      live payment system / Cashfree production configuration must be enabled
-      first. **Until then, the existing "completely free" wording stays live.**
-- [ ] Final "Last updated" date, version numbers, and whether Google AdSense
-      consent wording needs an accompanying update.
+- [ ] Whether a GST invoice is required for the tax-inclusive ₹99 fee and, if
+      so, its format and delivery method. Public copy currently says only that
+      the fee is inclusive of applicable taxes.
+- [ ] Links to Cashfree's Privacy Policy and Terms and the exact contracting
+      entity shown in Cashfree's own terms must be verified before publishing
+      them as legal links or a contracting party.
+- [ ] Production deployment, live Cashfree configuration and payment-system
+      enablement must be approved and completed in Phase 3 before the updated
+      wording is relied on publicly.
+
+## Resolved by owner decisions
+
+- [x] ₹99 is inclusive of applicable taxes.
+- [x] Refund before issuance is discretionary and case-by-case, not guaranteed.
+- [x] No fixed refund review or bank-credit SLA; approved refunds are submitted
+      through Cashfree and bank/issuer posting time varies.
+- [x] No new profile-verification gate.
+- [x] "Last updated" and version numbers updated to December 2026 / Version 4.0
+      on the updated policy pages.

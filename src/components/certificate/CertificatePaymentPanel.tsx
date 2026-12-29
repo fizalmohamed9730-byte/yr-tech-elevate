@@ -412,8 +412,9 @@ export function CertificatePaymentPanel({
               <p className="text-xs leading-relaxed text-amber-900/90 dark:text-amber-200/90">
                 Registration and internship participation are completely free. The one-time{" "}
                 {formatPaiseAsInr(state.list_amount_paise)} certificate fee applies only to students
-                who registered between 1 January 2027 and 31 December 2027. Students who registered
-                before 1 January 2027 never pay.
+                who registered between 1 January 2027 and 31 December 2027 (IST), unless a valid
+                100% waiver coupon is applied. Students who registered before 1 January 2027, or who
+                registered on or after 1 January 2028, never pay a certificate fee.
               </p>
             </div>
           </div>
@@ -482,7 +483,9 @@ export function CertificatePaymentPanel({
               </p>
             )}
             <p className="text-[11px] text-muted-foreground">
-              With a valid coupon your fee becomes ₹0 and no payment is created.
+              With a valid 100% waiver coupon your fee becomes ₹0 and no payment order is created.
+              Once applied, the waiver remains saved for this internship even if the coupon later
+              expires, is disabled, or reaches its usage limit.
             </p>
           </form>
 

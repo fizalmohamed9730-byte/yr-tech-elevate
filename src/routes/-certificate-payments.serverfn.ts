@@ -120,6 +120,28 @@ export const createCertificatePaymentOrder = createServerFn({ method: "POST" })
       };
     }
 
+    // Resolve and validate the callback origin before creating any local order
+    // intent. Production must explicitly configure the canonical origin.
+    let origin: string;
+    try {
+      origin = resolveAppOrigin(getRequest(), process.env);
+    } catch (error) {
+      if (error instanceof CashfreeConfigError) {
+        console.error(
+          "[createCertificatePaymentOrder] Cashfree origin not configured:",
+          error.missing.join(", "),
+        );
+      } else {
+        logRpcError("createCertificatePaymentOrder.origin", error);
+      }
+      return {
+        ok: false as const,
+        error_code: "PAYMENTS_NOT_CONFIGURED",
+        error:
+          "Online certificate payments are not configured for this site yet. If you have a waiver coupon, apply it above; otherwise please contact support.",
+      };
+    }
+
     const { data: prepared, error: prepareError } = await (context.supabase as any).rpc(
       "prepare_certificate_payment_order",
       { p_internship_id: data.internshipId },
@@ -223,8 +245,6 @@ export const createCertificatePaymentOrder = createServerFn({ method: "POST" })
       }
 
       const profile = (profileData ?? {}) as any;
-      const request = getRequest();
-      const origin = resolveAppOrigin(request, process.env);
       const notifyUrl = buildCashfreeNotifyUrl(origin);
 
       const payload = buildCashfreeOrderPayload({

@@ -10,7 +10,8 @@
 --   * Derived zero-value legacy/policy-free entitlements are safe to remove
 --     because rollback re-creates the pre-launch free-certificate behavior.
 --   * Restores the previous payment-free issue_certificate() and
---     reissue_certificate() implementations (domain-aware, task-gated).
+--     reissue_certificate() implementations (domain-aware, task-gated),
+--     retaining the baseline certificate_required_task_count() helper they use.
 --   * Keeps certificate_audit_log hardened: the unsafe WITH CHECK (true)
 --     INSERT policy is intentionally NOT restored.
 --   * Keeps legacy certificate_payments / app_settings locked down to
@@ -85,7 +86,9 @@ DROP FUNCTION IF EXISTS public.get_my_certificate_payment_state(uuid);
 DROP FUNCTION IF EXISTS public.certificate_state_json(uuid);
 DROP FUNCTION IF EXISTS public.certificate_admin_coupon_json(public.certificate_coupons);
 DROP FUNCTION IF EXISTS public.certificate_entitlement_is_issuance_ready(uuid);
-DROP FUNCTION IF EXISTS public.certificate_required_task_count(text, text);
+-- public.certificate_required_task_count(text, text) is a baseline helper
+-- (migration 20261005000000) retained by the restored issue/reissue functions.
+-- Do not drop it here.
 
 -- 2. Remove triggers and their functions --------------------------------------
 DROP TRIGGER IF EXISTS certificate_create_entitlement ON public.internships;

@@ -89,7 +89,7 @@ const faqs: FAQItem[] = [
   },
   {
     q: "Is registration free?",
-    a: "Yes. Registration for the internship program is completely free, and there is no fee to apply, participate or receive your certificate. There are no payment steps and no hidden charges.",
+    a: "Yes. Registration and internship participation are completely free. A certificate fee applies only in one case: students who register between 1 January 2027 and 31 December 2027 pay a one-time ₹99 certificate fee after all required tasks are approved. Students who registered before 1 January 2027, and students who register from 1 January 2028 onward, receive their certificate free of charge.",
     category: "Internship",
   },
   {
@@ -103,6 +103,28 @@ const faqs: FAQItem[] = [
     category: "Certificates",
   },
   {
+    q: "Is there a fee for the certificate?",
+    a: "Only for students who register between 1 January 2027 and 31 December 2027 (IST). For that group, a one-time certificate fee of ₹99, inclusive of applicable taxes, is payable after all required tasks for the selected duration are approved. Students who registered before 1 January 2027, and students who register from 1 January 2028 onward, never pay a certificate fee. Registration and participation are free for everyone.",
+    category: "Certificates",
+    link: { to: "/refund-policy", label: "Read the refund policy" },
+  },
+  {
+    q: "Can the certificate fee be waived?",
+    a: "Yes. YR NOVATECH may issue 100% waiver coupons. Enter a valid coupon code during registration or later in the Certificate tab of your dashboard. If the coupon is valid, your fee becomes ₹0 and no payment order is created. Once applied, the waiver stays linked to your internship permanently and is not affected if the coupon later expires, is disabled or reaches its usage limit.",
+    category: "Certificates",
+  },
+  {
+    q: "How do I pay the certificate fee?",
+    a: "If a fee is due, your Certificate tab shows the ₹99 amount and a secure Cashfree checkout button once all required tasks are approved. Pay only from there. Your certificate unlocks automatically only after Cashfree confirms the payment to our server. Do not send money to any personal UPI ID or bank account, and never share an OTP or UPI PIN. If you paid once, you will not be charged again for the same certificate, including a re-issue after revocation.",
+    category: "Certificates",
+  },
+  {
+    q: "What is the refund policy for the certificate fee?",
+    a: "Duplicate payments and verified erroneous payments are reviewed for refund. If you paid the ₹99 fee and a certificate has not yet been issued, you may request a refund before issuance; those requests are reviewed case-by-case at YR NOVATECH's discretion and are not guaranteed. Approved refunds are processed through Cashfree to the original payment method. See the Refund & Cancellation Policy for full details.",
+    category: "Certificates",
+    link: { to: "/refund-policy", label: "Read the refund policy" },
+  },
+  {
     q: "How are tasks submitted and reviewed?",
     a: "After registration, you receive project tasks inside your account dashboard. You submit your completed work (for example, a GitHub repository, project link, or other required deliverable) from the dashboard. Our team reviews submissions and either approves them or returns them with feedback for revision.",
     category: "Internship",
@@ -114,7 +136,7 @@ const faqs: FAQItem[] = [
   },
   {
     q: "How much does the internship cost?",
-    a: "Nothing. Registration, participation and certificate issuance are completely free. There are no processing fees, no payment steps and no hidden charges at any stage of the program.",
+    a: "Registration and participation are free for everyone. The certificate is also free for students who registered before 1 January 2027 or who register from 1 January 2028 onward. A one-time certificate fee of ₹99, inclusive of applicable taxes, applies only to students who register between 1 January 2027 and 31 December 2027, unless a valid 100% waiver coupon is applied. The fee becomes payable after all required tasks are approved. There are no other charges.",
     category: "Internship",
     link: { to: "/internship", label: "See the certificate process" },
   },
