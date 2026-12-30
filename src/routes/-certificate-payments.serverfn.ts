@@ -5,6 +5,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  CERTIFICATE_COHORT_UNAVAILABLE_MESSAGE,
+  resolveCertificateCohort,
+} from "@/lib/certificate-cohort";
+import {
+  CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED,
+  certificatePaymentReleaseUnavailable,
+} from "@/lib/certificate-payment-release";
+import {
   buildCashfreeNotifyUrl,
   buildCashfreeOrderPayload,
   buildCertificateReturnUrl,
@@ -24,6 +32,62 @@ function logRpcError(scope: string, error: unknown) {
   });
 }
 
+/**
+ * Defense-in-depth cohort check for every payment server function.
+ *
+ * The cohort is derived exclusively from the caller's own internship row's
+ * original server-set created_at, never from profiles.created_at, browser
+ * supplied dates, roles, or amounts. Only a verified 2027 paid cohort may reach
+ * entitlement, coupon, order, reconciliation, or Cashfree code. Legacy
+ * (pre-2027) and post-2027 cohorts are refused before any payment RPC/Cashfree
+ * call. Missing, malformed or unverifiable timestamps return a recoverable
+ * eligibility error instead of granting free or paid access.
+ */
+async function loadTrustedCertificateCohort(
+  context: { supabase: any; userId: string },
+  internshipId: string,
+): Promise<{ ok: true; paid2027: boolean } | { ok: false }> {
+  const { data, error } = await context.supabase
+    .from("internships")
+    .select("created_at")
+    .eq("id", internshipId)
+    .eq("student_id", context.userId)
+    .maybeSingle();
+
+  if (error) {
+    logRpcError("certificateCohort.internship", error);
+    return { ok: false };
+  }
+
+  const cohort = resolveCertificateCohort((data as { created_at?: unknown } | null)?.created_at);
+  if (!cohort.ok) {
+    console.error("[certificateCohort.internship]", {
+      internshipId,
+      found: Boolean(data),
+      reason: cohort.errorCode,
+    });
+    return { ok: false };
+  }
+
+  return { ok: true, paid2027: cohort.cohort === "2027" };
+}
+
+function cohortUnavailableResult() {
+  return {
+    ok: false as const,
+    error_code: "COHORT_UNAVAILABLE",
+    error: CERTIFICATE_COHORT_UNAVAILABLE_MESSAGE,
+  };
+}
+
+function paymentNotApplicableResult() {
+  return {
+    ok: false as const,
+    error_code: "PAYMENT_NOT_APPLICABLE",
+    error: "No certificate fee applies to your registration cohort.",
+  };
+}
+
 const internshipIdSchema = z.object({
   internshipId: z.string().uuid(),
 });
@@ -37,6 +101,13 @@ export const getMyCertificatePaymentState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(internshipIdSchema)
   .handler(async ({ context, data }) => {
+    const cohort = await loadTrustedCertificateCohort(context, data.internshipId);
+    if (!cohort.ok) return cohortUnavailableResult();
+    if (!cohort.paid2027) return paymentNotApplicableResult();
+    if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+      return certificatePaymentReleaseUnavailable();
+    }
+
     const { data: result, error } = await (context.supabase as any).rpc(
       "get_my_certificate_payment_state",
       { p_internship_id: data.internshipId },
@@ -67,6 +138,13 @@ export const applyCertificateCoupon = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    const cohort = await loadTrustedCertificateCohort(context, data.internshipId);
+    if (!cohort.ok) return cohortUnavailableResult();
+    if (!cohort.paid2027) return paymentNotApplicableResult();
+    if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+      return certificatePaymentReleaseUnavailable({ couponDeferred: true });
+    }
+
     const { data: result, error } = await (context.supabase as any).rpc(
       "apply_certificate_coupon",
       {
@@ -97,6 +175,16 @@ export const createCertificatePaymentOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(internshipIdSchema)
   .handler(async ({ context, data }) => {
+    // Free cohorts (legacy / post-2027) are refused BEFORE loading Cashfree
+    // configuration or preparing a local order, so no Cashfree API, order
+    // intent, or payment configuration is ever touched for them.
+    const cohort = await loadTrustedCertificateCohort(context, data.internshipId);
+    if (!cohort.ok) return cohortUnavailableResult();
+    if (!cohort.paid2027) return paymentNotApplicableResult();
+    if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+      return certificatePaymentReleaseUnavailable();
+    }
+
     // Load and validate provider configuration BEFORE any local payment order
     // intent is prepared. Missing configuration must never leave an orphaned
     // 'creating' row that temporarily blocks the student from retrying.
@@ -374,6 +462,13 @@ export const reconcileCertificatePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(reconcilePaymentSchema)
   .handler(async ({ context, data }) => {
+    const cohort = await loadTrustedCertificateCohort(context, data.internshipId);
+    if (!cohort.ok) return cohortUnavailableResult();
+    if (!cohort.paid2027) return paymentNotApplicableResult();
+    if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+      return certificatePaymentReleaseUnavailable();
+    }
+
     const readState = async () => {
       const { data: stateData, error: stateError } = await (context.supabase as any).rpc(
         "get_my_certificate_payment_state",
@@ -584,9 +679,10 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
     const profile = profileData as any;
 
     let internshipId: string | null = null;
+    let internshipRegisteredAt: unknown = null;
     const { data: existing, error: existingError } = await context.supabase
       .from("internships")
-      .select("id")
+      .select("id, created_at")
       .eq("student_id", userId)
       .order("created_at", { ascending: true })
       .limit(1)
@@ -603,6 +699,7 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
     }
     if (existing?.id) {
       internshipId = String(existing.id);
+      internshipRegisteredAt = (existing as any).created_at;
     }
 
     if (!internshipId) {
@@ -648,8 +745,8 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
         : "1 Month";
 
       // Service-role fallback only creates the caller's own first internship
-      // when the signup trigger did not create one. The database trigger still
-      // derives the cohort, price snapshot and entitlement server-side.
+      // when the signup trigger did not create one. The row's server-set
+      // created_at is the authoritative original registration timestamp.
       const { data: created, error: createError } = await supabaseAdmin
         .from("internships")
         .insert({
@@ -659,7 +756,7 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
           status: "active",
           started_at: new Date().toISOString(),
         })
-        .select("id")
+        .select("id, created_at")
         .single();
 
       if (createError || !created?.id) {
@@ -672,6 +769,7 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
         };
       }
       internshipId = String(created.id);
+      internshipRegisteredAt = (created as any).created_at;
 
       const { error: updateProfileError } = await supabaseAdmin
         .from("profiles")
@@ -686,43 +784,72 @@ export const completeStudentRegistration = createServerFn({ method: "POST" })
       }
     }
 
-    let state: Record<string, any> | null = null;
-    const { data: initialState, error: stateError } = await (context.supabase as any).rpc(
-      "get_my_certificate_payment_state",
-      { p_internship_id: internshipId },
-    );
-    if (stateError) {
-      logRpcError("completeStudentRegistration.initialState", stateError);
-    } else {
-      state = (initialState ?? null) as Record<string, any> | null;
+    // Only the 2027 paid cohort may touch entitlement/coupon RPCs. Derive the
+    // cohort from the internship row's original created_at; never from the
+    // profile timestamp. Legacy (pre-2027) and post-2027 registrations are free:
+    // complete enrollment without calling any payment API or requiring the new
+    // payment migrations. An unverifiable timestamp is a recoverable error.
+    const registrationCohort = resolveCertificateCohort(internshipRegisteredAt);
+    if (!registrationCohort.ok) {
+      return cohortUnavailableResult();
     }
+    const mayUseCertificatePayments = registrationCohort.cohort === "2027";
 
-    const couponCode = String(data.couponCode ?? "").trim();
+    let state: Record<string, any> | null = null;
     let coupon: Record<string, any> | null = null;
+    const couponCode = String(data.couponCode ?? "").trim();
 
-    if (couponCode) {
-      const { data: couponResult, error: couponError } = await (context.supabase as any).rpc(
-        "apply_certificate_coupon",
-        {
-          p_internship_id: internshipId,
-          p_coupon_code: couponCode,
-        },
-      );
-
-      if (couponError) {
-        logRpcError("completeStudentRegistration.applyCoupon", couponError);
-        coupon = {
-          ok: false,
-          error_code: "COUPON_FAILED",
-          error:
-            "We could not check that coupon right now. You can try it again from the Certificate tab.",
-        };
+    if (mayUseCertificatePayments) {
+      if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+        // Registration completes, but no payment RPC or coupon redemption is
+        // attempted while the verified payment release is not available.
+        if (couponCode) {
+          coupon = certificatePaymentReleaseUnavailable({ couponDeferred: true });
+        }
       } else {
-        coupon = (couponResult ?? null) as Record<string, any> | null;
-        if (coupon?.state) {
-          state = coupon.state as Record<string, any>;
+        const { data: initialState, error: stateError } = await (context.supabase as any).rpc(
+          "get_my_certificate_payment_state",
+          { p_internship_id: internshipId },
+        );
+        if (stateError) {
+          logRpcError("completeStudentRegistration.initialState", stateError);
+        } else {
+          state = (initialState ?? null) as Record<string, any> | null;
+        }
+
+        if (couponCode) {
+          const { data: couponResult, error: couponError } = await (context.supabase as any).rpc(
+            "apply_certificate_coupon",
+            {
+              p_internship_id: internshipId,
+              p_coupon_code: couponCode,
+            },
+          );
+
+          if (couponError) {
+            logRpcError("completeStudentRegistration.applyCoupon", couponError);
+            coupon = {
+              ok: false,
+              error_code: "COUPON_FAILED",
+              error:
+                "We could not check that coupon right now. You can try it again from the Certificate tab.",
+            };
+          } else {
+            coupon = (couponResult ?? null) as Record<string, any> | null;
+            if (coupon?.state) {
+              state = coupon.state as Record<string, any>;
+            }
+          }
         }
       }
+    } else if (couponCode) {
+      // Free cohorts do not need or accept coupons; this only suppresses the
+      // misleading "coupon could not be applied" notice on signup.
+      coupon = {
+        ok: false,
+        error_code: "PAYMENT_NOT_APPLICABLE",
+        error: "No certificate fee or coupon applies to your registration cohort.",
+      };
     }
 
     return {

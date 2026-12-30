@@ -18,6 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatPaiseAsInr, type CertificatePaymentState } from "@/lib/certificate-fee";
+import {
+  CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED,
+  CERTIFICATE_2027_PAYMENT_RELEASE_PAUSED_MESSAGE,
+} from "@/lib/certificate-payment-release";
 import { openCashfreeCheckout, type CashfreeCheckoutMode } from "@/lib/cashfree-checkout";
 import {
   applyCertificateCoupon,
@@ -33,6 +37,55 @@ function formatDate(value: string | null | undefined): string {
   return format(date, "dd MMM yyyy, h:mm a");
 }
 
+const PAYMENT_STATE_TIMEOUT_MS = 15_000;
+
+/**
+ * Prevent an unreachable/hanging server function from leaving the panel in a
+ * permanent loading state. Any timeout becomes a visible, retryable error.
+ */
+function withPaymentTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("Certificate payment status request timed out")),
+        timeoutMs,
+      );
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+interface CertificatePaymentPanelProps {
+  internshipId: string;
+  certificateIssued?: boolean;
+}
+
+/**
+ * Fail-closed transition guard. Until the complete payment gate is deployed
+ * and approved, 2027 students only see a paused notice: no payment/eligibility
+ * RPC is called, no Cashfree checkout is offered, and no QR/payment claim is
+ * rendered. Existing certificate downloads remain available outside this panel.
+ */
+export function CertificatePaymentPanel(props: CertificatePaymentPanelProps) {
+  if (!CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED) {
+    return (
+      <div
+        role="status"
+        className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm"
+      >
+        <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <span>{CERTIFICATE_2027_PAYMENT_RELEASE_PAUSED_MESSAGE}</span>
+        </div>
+      </div>
+    );
+  }
+  return <CertificatePaymentPanelActive {...props} />;
+}
+
 /**
  * Student-facing certificate fee / waiver panel.
  *
@@ -42,13 +95,10 @@ function formatDate(value: string | null | undefined): string {
  * server-side reconciliation against Cashfree's genuine GET /orders API plus a
  * state refresh; the return URL itself is never treated as proof of payment.
  */
-export function CertificatePaymentPanel({
+function CertificatePaymentPanelActive({
   internshipId,
   certificateIssued,
-}: {
-  internshipId: string;
-  certificateIssued?: boolean;
-}) {
+}: CertificatePaymentPanelProps) {
   const [state, setState] = useState<CertificatePaymentState | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,14 +123,21 @@ export function CertificatePaymentPanel({
         setLoading(true);
       }
       try {
-        const result = await getMyCertificatePaymentState({
-          data: { internshipId },
-        });
+        const result = await withPaymentTimeout(
+          getMyCertificatePaymentState({
+            data: { internshipId },
+          }),
+          PAYMENT_STATE_TIMEOUT_MS,
+        );
         if (result?.ok && result.state) {
           setState(result.state as CertificatePaymentState);
           setLoadError(null);
         } else if (!silent) {
-          setLoadError(result?.error ?? "Could not load your certificate fee status.");
+          const message =
+            result && !result.ok && typeof result.error === "string"
+              ? result.error
+              : "Could not load your certificate fee status.";
+          setLoadError(message);
         }
       } catch (err) {
         console.error("[certificate-payment] state load failed:", err);
@@ -129,12 +186,15 @@ export function CertificatePaymentPanel({
     setReconciling(true);
     void (async () => {
       try {
-        const result = await reconcileCertificatePayment({
-          data: {
-            internshipId,
-            ...(returnedOrderId ? { merchantOrderId: returnedOrderId } : {}),
-          },
-        });
+        const result = await withPaymentTimeout(
+          reconcileCertificatePayment({
+            data: {
+              internshipId,
+              ...(returnedOrderId ? { merchantOrderId: returnedOrderId } : {}),
+            },
+          }),
+          PAYMENT_STATE_TIMEOUT_MS,
+        );
         if (cancelled) return;
         if (result?.ok && result.state) {
           setState(result.state as CertificatePaymentState);

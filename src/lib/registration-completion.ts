@@ -16,6 +16,11 @@
  * coupon and entitlement against database state.
  */
 
+import {
+  CERTIFICATE_2027_COUPON_DEFERRED_MESSAGE,
+  CERTIFICATE_PAYMENT_UNAVAILABLE_CODE,
+} from "./certificate-payment-release.ts";
+
 export const REGISTRATION_COMPLETION_STORAGE_KEY = "yr.certificate.registration-completion.v1";
 
 export const REGISTRATION_DURATIONS = ["1 Month", "2 Months", "3 Months"] as const;
@@ -32,6 +37,10 @@ const RETRYABLE_COMPLETION_ERRORS = new Set([
   "ENROLLMENT_NOT_READY",
   "ENROLLMENT_LOOKUP_FAILED",
   "ENROLLMENT_CREATE_FAILED",
+  // An unverifiable internship registration timestamp must stay retryable so
+  // a pending coupon/enrollment intent is not discarded. Eligibility remains
+  // unavailable (never free or paid) until the timestamp can be verified.
+  "COHORT_UNAVAILABLE",
 ]);
 
 export interface StorageLike {
@@ -57,7 +66,7 @@ export interface RegistrationCompletionPayload {
 }
 
 export interface RegistrationCouponNotice {
-  kind: "success" | "error";
+  kind: "success" | "error" | "info";
   message: string;
 }
 
@@ -569,6 +578,19 @@ export function registrationCouponNotice(
       return { kind: "success", message: "Coupon applied." };
     }
     if (coupon.already_covered === true) return null;
+  }
+
+  // Free cohorts (legacy / post-2027) ignore the optional coupon field; do not
+  // tell those students their coupon "could not be applied".
+  if (isRecord(coupon) && coupon.error_code === "PAYMENT_NOT_APPLICABLE") {
+    return null;
+  }
+
+  // The 2027 payment release is paused until the full gate is verified. The
+  // coupon was neither rejected nor consumed, so tell the student to keep it
+  // and apply it once certificate release opens.
+  if (isRecord(coupon) && coupon.error_code === CERTIFICATE_PAYMENT_UNAVAILABLE_CODE) {
+    return { kind: "info", message: CERTIFICATE_2027_COUPON_DEFERRED_MESSAGE };
   }
 
   return { kind: "error", message: "Coupon could not be applied." };

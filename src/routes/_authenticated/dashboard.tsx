@@ -32,6 +32,11 @@ import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
 import { getInitials } from "@/lib/utils";
 import { CertificatePaymentPanel } from "@/components/certificate/CertificatePaymentPanel";
+import { resolveInternshipCertificateCohort } from "@/lib/certificate-cohort";
+import {
+  CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED,
+  CERTIFICATE_2027_PAYMENT_RELEASE_PAUSED_MESSAGE,
+} from "@/lib/certificate-payment-release";
 import { CommunitySection } from "@/components/dashboard/CommunitySection";
 import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
 import { flushPendingRegistrationCompletion } from "@/lib/registration-completion";
@@ -120,12 +125,12 @@ export function Dashboard() {
       const [{ data: p, error: pErr }, { data: i, error: iErr }] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id, full_name, email, phone, college, department, year, avatar_url, github_url, linkedin_url, must_change_password, created_at")
+          .select("id, full_name, email, phone, college, department, year, avatar_url, github_url, linkedin_url, must_change_password")
           .eq("id", userId)
           .single(),
         supabase
           .from("internships")
-          .select("id, student_id, domain_id, status, duration, started_at, internship_code, offer_letter_code, certificate_code, certificate_issued_at, certificate_released_by, certificate_released_at, progress_percent, completed_at, domain:domains(name,slug)")
+          .select("id, student_id, domain_id, status, duration, created_at, started_at, internship_code, offer_letter_code, certificate_code, certificate_issued_at, certificate_released_by, certificate_released_at, progress_percent, completed_at, domain:domains(name,slug)")
           .eq("student_id", userId)
           .maybeSingle(),
       ]);
@@ -201,7 +206,7 @@ export function Dashboard() {
               started_at: internshipData.started_at ?? new Date().toISOString(),
             })
             .eq("id", internshipData.id)
-            .select("id, student_id, domain_id, status, duration, started_at, internship_code, offer_letter_code, certificate_code, certificate_issued_at, certificate_released_by, certificate_released_at, progress_percent, completed_at, domain:domains(name,slug)")
+            .select("id, student_id, domain_id, status, duration, created_at, started_at, internship_code, offer_letter_code, certificate_code, certificate_issued_at, certificate_released_by, certificate_released_at, progress_percent, completed_at, domain:domains(name,slug)")
             .maybeSingle();
           if (updErr) console.warn("[dashboard] auto-activate error:", updErr.code, updErr.message);
           if (upd) {
@@ -355,6 +360,26 @@ export function Dashboard() {
     durationTasksCount,
     pendingReviewCount,
   );
+
+  // Certificate pricing cohort is derived ONLY from the internship row's
+  // original server-set created_at loaded from Supabase. profiles.created_at is
+  // account creation time and is never used. Legacy and post-2027 cohorts route
+  // directly to the original free workflow: the payment panel is never mounted,
+  // so no entitlement/order/Cashfree API is called and no payment loading
+  // placeholder is rendered for them. A missing/malformed timestamp shows a
+  // recoverable eligibility error instead of treating the student as free/paid.
+  const certificateCohort = resolveInternshipCertificateCohort(internship);
+  const showCertificatePayment =
+    certificateCohort.ok &&
+    certificateCohort.cohort === "2027" &&
+    CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED;
+  const certificatePaymentPaused =
+    certificateCohort.ok &&
+    certificateCohort.cohort === "2027" &&
+    !CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED;
+  const certificateEligibilityError = internship && !certificateCohort.ok
+    ? certificateCohort.error
+    : null;
 
   function isTaskUnlocked(taskNo: number): boolean {
     if (taskNo === 1) return true;
@@ -1275,11 +1300,52 @@ export function Dashboard() {
                 </div>
               </div>
 
-              {/* Certificate fee / waiver / Cashfree payment (server-authoritative) */}
-              <CertificatePaymentPanel
-                internshipId={internship.id}
-                certificateIssued={Boolean(internship.certificate_code)}
-              />
+              {/* Certificate fee / waiver / Cashfree payment (2027 paid cohort only).
+                  Legacy (pre-2027) and post-2027 cohorts keep the original free
+                  workflow and never mount this component or call payment APIs. */}
+              {showCertificatePayment && (
+                <CertificatePaymentPanel
+                  internshipId={internship.id}
+                  certificateIssued={Boolean(internship.certificate_code)}
+                />
+              )}
+
+              {/* Transition safeguard: while the verified payment release is
+                  disabled, 2027 students see a neutral paused notice instead of
+                  the payment panel. No payment/eligibility RPC or checkout is
+                  mounted, and existing certificate downloads remain unchanged. */}
+              {certificatePaymentPaused && (
+                <div
+                  role="status"
+                  className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm"
+                >
+                  <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{CERTIFICATE_2027_PAYMENT_RELEASE_PAUSED_MESSAGE}</span>
+                  </div>
+                </div>
+              )}
+
+              {certificateEligibilityError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm space-y-2"
+                >
+                  <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{certificateEligibilityError}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs gap-1.5"
+                    onClick={retryLoad}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Try again
+                  </Button>
+                </div>
+              )}
 
               {/* State Explanations */}
               {!internship.certificate_code && !allRequiredApproved && (

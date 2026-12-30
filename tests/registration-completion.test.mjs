@@ -15,6 +15,10 @@ import {
   waitForSessionUserId,
   writePendingRegistrationCompletion,
 } from "../src/lib/registration-completion.ts";
+import {
+  CERTIFICATE_2027_COUPON_DEFERRED_MESSAGE,
+  CERTIFICATE_PAYMENT_UNAVAILABLE_CODE,
+} from "../src/lib/certificate-payment-release.ts";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -515,7 +519,7 @@ test("runRegistrationCompletion clears the pending intent on a permanent validat
 /* Flush on later sign-in and neutral coupon notices                          */
 /* -------------------------------------------------------------------------- */
 
-test("registrationCouponNotice only emits the two neutral registration messages", () => {
+test("registrationCouponNotice handles success, deferred payment, neutral free-cohort, and error notices", () => {
   assert.deepEqual(registrationCouponNotice("save100", { ok: true, applied: true }), {
     kind: "success",
     message: "Coupon applied.",
@@ -533,6 +537,15 @@ test("registrationCouponNotice only emits the two neutral registration messages"
     kind: "error",
     message: "Coupon could not be applied.",
   });
+  assert.deepEqual(
+    registrationCouponNotice("SAVE100", {
+      ok: false,
+      error_code: CERTIFICATE_PAYMENT_UNAVAILABLE_CODE,
+      error: CERTIFICATE_2027_COUPON_DEFERRED_MESSAGE,
+      retryable: true,
+    }),
+    { kind: "info", message: CERTIFICATE_2027_COUPON_DEFERRED_MESSAGE },
+  );
   assert.equal(registrationCouponNotice("", { ok: true, applied: true }), null);
   assert.equal(registrationCouponNotice(undefined, { ok: true, applied: true }), null);
 });
