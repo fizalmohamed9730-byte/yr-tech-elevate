@@ -18,7 +18,7 @@ import {
   CheckCircle, CheckCircle2, Clock, AlertTriangle, AlertCircle,
   Calendar, Megaphone, Copy, Check, Sparkles, ChevronRight, ArrowRight,
   BookOpen, Download, LayoutDashboard, Filter, RefreshCw, Info, Lock,
-  ChevronDown, Send, CheckCheck, HelpCircle, Layers, CheckSquare
+  ChevronDown, Send, CheckCheck, HelpCircle, Layers, CheckSquare, Users
 } from "lucide-react";
 import {
   deriveInternshipStatus,
@@ -32,6 +32,7 @@ import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
 import { getInitials } from "@/lib/utils";
 import { CertificatePaymentPanel } from "@/components/certificate/CertificatePaymentPanel";
+import { CommunitySection } from "@/components/dashboard/CommunitySection";
 import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
 import { flushPendingRegistrationCompletion } from "@/lib/registration-completion";
 import { z } from "zod";
@@ -59,11 +60,12 @@ export function Dashboard() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Active navigation tab. Support /dashboard?tab=certificate so Cashfree
-  // return URLs and the post-signup redirect can open the Certificate tab.
+  // return URLs and the post-signup redirect can open the Certificate tab,
+  // and allow deep-linking to the Community tab.
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window === "undefined") return "overview";
     const tab = new URLSearchParams(window.location.search).get("tab");
-    return tab === "certificate" ? "certificate" : "overview";
+    return tab === "certificate" || tab === "community" ? tab : "overview";
   });
   const [taskFilter, setTaskFilter] = useState<"all" | "available" | "in_review" | "approved" | "resubmit">("all");
   const [selectedTaskForModal, setSelectedTaskForModal] = useState<TaskDef | null>(null);
@@ -721,7 +723,7 @@ export function Dashboard() {
         {/* Tabbed Navigation System */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0">
-            <TabsList className="inline-flex h-11 items-center justify-start rounded-xl bg-muted/60 p-1 text-muted-foreground border border-border/40 gap-1 w-max md:w-full md:grid md:grid-cols-7">
+            <TabsList className="inline-flex h-11 items-center justify-start rounded-xl bg-muted/60 p-1 text-muted-foreground border border-border/40 gap-1 w-max md:h-auto md:min-h-11 md:w-full md:grid md:grid-cols-4 xl:grid-cols-8">
               <TabsTrigger value="overview" className="rounded-lg text-xs md:text-sm font-medium px-3.5 py-1.5 gap-2 whitespace-nowrap data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
                 <LayoutDashboard className="h-3.5 w-3.5" /> Overview
               </TabsTrigger>
@@ -752,6 +754,9 @@ export function Dashboard() {
               </TabsTrigger>
               <TabsTrigger value="feedback" className="rounded-lg text-xs md:text-sm font-medium px-3.5 py-1.5 gap-2 whitespace-nowrap data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
                 <MessageSquare className="h-3.5 w-3.5" /> Feedback
+              </TabsTrigger>
+              <TabsTrigger value="community" className="rounded-lg text-xs md:text-sm font-medium px-3.5 py-1.5 gap-2 whitespace-nowrap data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                <Users className="h-3.5 w-3.5" /> Our Community
               </TabsTrigger>
             </TabsList>
           </div>
@@ -937,6 +942,9 @@ export function Dashboard() {
                 </Button>
               </Card>
             </div>
+
+            {/* Optional social community */}
+            <CommunitySection />
           </TabsContent>
 
           {/* ==============================================================
@@ -1382,7 +1390,14 @@ export function Dashboard() {
           </TabsContent>
 
           {/* ==============================================================
-              TAB 8: PROFILE
+              TAB 8: OUR COMMUNITY
+             ============================================================== */}
+          <TabsContent value="community" className="space-y-6">
+            <CommunitySection />
+          </TabsContent>
+
+          {/* ==============================================================
+              TAB 9: PROFILE
              ============================================================== */}
           <TabsContent value="profile" className="space-y-6">
             <Card className="p-6 md:p-8 max-w-2xl mx-auto border-border/60 shadow-sm space-y-6">
