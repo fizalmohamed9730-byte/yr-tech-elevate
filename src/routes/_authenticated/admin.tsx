@@ -73,6 +73,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  QrCode,
   RotateCw,
   Search,
   Send,
@@ -149,6 +150,7 @@ import {
   type ReportDefinition,
 } from "@/components/admin/AdminSystem";
 import { AdminCertificatePayments } from "@/components/admin/AdminCertificatePayments";
+import { AdminManualUpiPayments } from "@/components/admin/AdminManualUpiPayments";
 import { verifyAdminAccess } from "@/routes/-admin.serverfn";
 
 import {
@@ -180,6 +182,7 @@ type Section =
   | "idcards"
   | "certificates"
   | "certificatePayments"
+  | "manualUpiPayments"
   | "feedback"
   | "enquiries"
   | "announcements"
@@ -224,6 +227,7 @@ const NAV_GROUPS: Array<{
       { id: "idcards", label: "ID Cards", icon: CreditCard },
       { id: "certificates", label: "Certificates", icon: Award },
       { id: "certificatePayments", label: "Payments & Coupons", icon: CreditCard },
+      { id: "manualUpiPayments", label: "Manual UPI Payments", icon: QrCode },
     ],
   },
   {
@@ -4547,6 +4551,9 @@ function AdminPage() {
 
                   {/* ============ CERTIFICATE PAYMENTS & COUPONS ============ */}
                   {activeSection === "certificatePayments" && <AdminCertificatePayments />}
+
+                  {/* ============ MANUAL UPI PAYMENTS (2027 COHORT) ============ */}
+                  {activeSection === "manualUpiPayments" && <AdminManualUpiPayments />}
 
                   {/* ============ FEEDBACK ============ */}
                   {activeSection === "feedback" && (

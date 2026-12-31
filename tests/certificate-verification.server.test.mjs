@@ -605,7 +605,7 @@ test("rollout preflight SQL is strictly read-only and covers all six migrations 
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean);
-  assert.equal(statements.length, 9);
+  assert.equal(statements.length, 10);
   assert.ok(statements.every((s) => /^WITH\b/i.test(s)));
   for (const version of [
     "20261226090000",

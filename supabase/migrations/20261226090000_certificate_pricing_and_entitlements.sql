@@ -87,11 +87,15 @@ ON CONFLICT (code) DO NOTHING;
 
 -- -----------------------------------------------------------------------------
 -- 4. Internships: server-managed cohort column
---    Existing rows are classified once from their registration timestamp
---    BEFORE the immutable trigger is installed. In the normal rollout (before
---    2027) every existing row is 'legacy' and therefore stays free.
---    The trigger below always derives the cohort server-side on INSERT and
---    makes the value immutable on UPDATE.
+--    The authoritative original internship registration timestamp is
+--    public.internships.created_at (the one-per-student enrollment row's
+--    server-set creation time). public.profiles.created_at is account/profile
+--    creation time and is never used for cohort classification. Existing rows
+--    are classified once BEFORE the immutable trigger is installed. In the
+--    normal rollout (before 2027) every existing row is 'legacy' and therefore
+--    stays free. The trigger below always derives the cohort server-side on
+--    INSERT from NEW.created_at and makes both created_at and the stored cohort
+--    immutable on UPDATE.
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.internships
   ADD COLUMN IF NOT EXISTS certificate_cohort text NOT NULL DEFAULT 'legacy';
@@ -107,14 +111,10 @@ BEGIN
       AND tgrelid = 'public.internships'::regclass
   ) THEN
     UPDATE public.internships i
-      SET certificate_cohort = public.certificate_cohort_for_registration(
-        COALESCE(p.created_at, i.created_at)
-      )
-      FROM public.profiles p
-      WHERE p.id = i.student_id
-        AND i.certificate_cohort IS DISTINCT FROM public.certificate_cohort_for_registration(
-          COALESCE(p.created_at, i.created_at)
-        );
+      SET certificate_cohort = public.certificate_cohort_for_registration(i.created_at)
+      WHERE i.certificate_cohort IS DISTINCT FROM public.certificate_cohort_for_registration(
+        i.created_at
+      );
   END IF;
 END $$;
 
@@ -502,17 +502,24 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  v_registered_at timestamptz;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    SELECT p.created_at INTO v_registered_at
-      FROM public.profiles p
-      WHERE p.id = NEW.student_id;
-    NEW.certificate_cohort := public.certificate_cohort_for_registration(COALESCE(v_registered_at, now()));
+    -- The browser-facing role must never choose an earlier/later created_at to
+    -- pick its own cohort. Service-role and direct maintenance keep the
+    -- explicit/default timestamp they inserted.
+    IF auth.role() IN ('authenticated', 'anon')
+       AND NOT public.has_role(auth.uid(), 'admin') THEN
+      NEW.created_at := now();
+    ELSIF NEW.created_at IS NULL THEN
+      NEW.created_at := now();
+    END IF;
+    NEW.certificate_cohort := public.certificate_cohort_for_registration(NEW.created_at);
     RETURN NEW;
   END IF;
 
+  IF NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'internship registration timestamp is immutable';
+  END IF;
   IF NEW.certificate_cohort IS DISTINCT FROM OLD.certificate_cohort THEN
     RAISE EXCEPTION 'certificate_cohort is server-managed and cannot be changed';
   END IF;

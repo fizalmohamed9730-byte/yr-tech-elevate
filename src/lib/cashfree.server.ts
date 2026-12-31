@@ -90,6 +90,24 @@ export function loadCashfreeConfig(
     ]);
   }
 
+  // Fail closed if deployment environment and credential mode disagree. A
+  // Vercel Preview deployment (even one pointed at production-like data) must
+  // never be able to create live Cashfree orders, and Production must never
+  // silently serve sandbox checkout.
+  const deploymentEnv = cleanEnvValue(env.VERCEL_ENV).toLowerCase();
+  if (deploymentEnv === "production" && modeRaw !== "production") {
+    throw new CashfreeConfigError(
+      "Production deployments must use live Cashfree credentials (CASHFREE_ENV=production).",
+      ["CASHFREE_ENV"],
+    );
+  }
+  if (deploymentEnv === "preview" && modeRaw !== "sandbox") {
+    throw new CashfreeConfigError(
+      "Preview deployments must use Cashfree sandbox credentials (CASHFREE_ENV=sandbox).",
+      ["CASHFREE_ENV"],
+    );
+  }
+
   return {
     appId,
     secretKey,

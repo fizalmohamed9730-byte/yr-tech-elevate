@@ -1,4 +1,4 @@
-﻿-- =============================================================================
+-- =============================================================================
 -- CERTIFICATE PAYMENTS / ISSUANCE / PUBLIC VERIFICATION - READ-ONLY PREFLIGHT
 -- =============================================================================
 -- Scope: the six migrations dated 2026-12-26:
@@ -679,9 +679,9 @@ counts AS (
     CASE WHEN to_regclass('public.certificate_entitlements') IS NOT NULL THEN
       ((xpath('/row/c/text()', query_to_xml(
         $q$SELECT count(*) AS c FROM public.internships i
-             JOIN public.profiles p ON p.id = i.student_id
              JOIN public.certificate_entitlements e ON e.internship_id = i.id
-            WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+            WHERE ((i.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+                   OR (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2028-01-01 00:00:00')
               AND NOT (e.cohort = 'legacy' AND e.status = 'settled'
                        AND e.settlement_source = 'legacy_free'
                        AND e.amount_payable_paise = 0 AND e.amount_paid_paise = 0)$q$,
@@ -690,10 +690,9 @@ counts AS (
     CASE WHEN to_regclass('public.certificate_entitlements') IS NOT NULL THEN
       ((xpath('/row/c/text()', query_to_xml(
         $q$SELECT count(*) AS c FROM public.internships i
-             JOIN public.profiles p ON p.id = i.student_id
              JOIN public.certificate_entitlements e ON e.internship_id = i.id
-            WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
-              AND (p.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
+            WHERE (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
+              AND (i.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
               AND NOT (i.certificate_cohort = '2027' AND e.cohort = '2027')$q$,
         false, true, '')))[1]::text)::bigint
     END AS bad_2027_cohort_entitlements,
@@ -717,7 +716,7 @@ SELECT '8_POST_APPLY_DATA' AS section, 'every_internship_has_exactly_one_entitle
        COALESCE('missing=' || c.missing_entitlements::text, 'not checked (table absent)') AS detail
 FROM counts c CROSS JOIN applied a
 UNION ALL
-SELECT '8_POST_APPLY_DATA', 'pre_2027_registrations_are_settled_legacy_free',
+SELECT '8_POST_APPLY_DATA', 'non_2027_registrations_are_settled_legacy_free',
        CASE WHEN c.bad_legacy_entitlements IS NULL THEN CASE WHEN a.applied_count = 0 THEN 'PENDING' ELSE 'FAIL' END
             WHEN c.bad_legacy_entitlements = 0 THEN 'PASS' ELSE 'FAIL' END,
        COALESCE('violations=' || c.bad_legacy_entitlements::text, 'not checked (table absent)')
@@ -1085,9 +1084,9 @@ extra_checks AS (
       + CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
              ELSE ((xpath('/row/c/text()', query_to_xml(
                $q$SELECT count(*) AS c FROM public.internships i
-                    JOIN public.profiles p ON p.id = i.student_id
                     JOIN public.certificate_entitlements e ON e.internship_id = i.id
-                   WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+                   WHERE ((i.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+                          OR (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2028-01-01 00:00:00')
                      AND NOT (e.cohort = 'legacy' AND e.status = 'settled'
                               AND e.settlement_source = 'legacy_free'
                               AND e.amount_payable_paise = 0 AND e.amount_paid_paise = 0)$q$,
@@ -1096,10 +1095,9 @@ extra_checks AS (
       + CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
              ELSE ((xpath('/row/c/text()', query_to_xml(
                $q$SELECT count(*) AS c FROM public.internships i
-                    JOIN public.profiles p ON p.id = i.student_id
                     JOIN public.certificate_entitlements e ON e.internship_id = i.id
-                   WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
-                     AND (p.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
+                   WHERE (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
+                     AND (i.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
                      AND NOT (i.certificate_cohort = '2027' AND e.cohort = '2027')$q$,
                false, true, '')))[1]::text)::int
       END
@@ -1242,9 +1240,9 @@ post_data AS (
     CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
          ELSE ((xpath('/row/c/text()', query_to_xml(
            $q$SELECT count(*) AS c FROM public.internships i
-                JOIN public.profiles p ON p.id = i.student_id
                 JOIN public.certificate_entitlements e ON e.internship_id = i.id
-               WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+               WHERE ((i.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+                      OR (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2028-01-01 00:00:00')
                  AND NOT (e.cohort = 'legacy' AND e.status = 'settled'
                           AND e.settlement_source = 'legacy_free'
                           AND e.amount_payable_paise = 0 AND e.amount_paid_paise = 0)$q$,
@@ -1254,10 +1252,9 @@ post_data AS (
     CASE WHEN to_regclass('public.certificate_entitlements') IS NULL THEN 1
          ELSE ((xpath('/row/c/text()', query_to_xml(
            $q$SELECT count(*) AS c FROM public.internships i
-                JOIN public.profiles p ON p.id = i.student_id
                 JOIN public.certificate_entitlements e ON e.internship_id = i.id
-               WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
-                 AND (p.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
+               WHERE (i.created_at AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2027-01-01 00:00:00'
+                 AND (i.created_at AT TIME ZONE 'Asia/Kolkata') <  TIMESTAMP '2028-01-01 00:00:00'
                  AND NOT (i.certificate_cohort = '2027' AND e.cohort = '2027')$q$,
            false, true, '')))[1]::text)::int
     END
@@ -1346,3 +1343,152 @@ SELECT '9_GATES_SUMMARY',
               ec.certificate_code_index_problems) AS detail
 FROM applied a CROSS JOIN baseline b CROSS JOIN data d CROSS JOIN present_new p
 CROSS JOIN post_catalog pc CROSS JOIN post_data pd CROSS JOIN extra_gate ec;
+
+-- -----------------------------------------------------------------------------
+-- 10. MANUAL UPI (2027 TEMPORARY WORKFLOW) — READ-ONLY POST-APPLY CHECK
+--     Verifies tables, default-deny RLS, zero client policies, RPC security,
+--     private storage buckets, amount/UTR constraints, and audit immutability.
+--     Returns PENDING when 20261231090000 is not yet applied.
+-- -----------------------------------------------------------------------------
+WITH manual_present AS (
+  SELECT to_regclass('public.manual_upi_payments') IS NOT NULL AS applied
+),
+expected_tables(table_name) AS (
+  VALUES
+    ('manual_upi_payment_settings'),
+    ('manual_upi_payments'),
+    ('manual_upi_payment_audit')
+),
+table_checks AS (
+  SELECT '10_MANUAL_UPI_CHECK' AS section,
+         'table_rls' AS check_group,
+         et.table_name AS object_name,
+         CASE
+           WHEN NOT mp.applied THEN 'PENDING'
+           WHEN c.oid IS NULL THEN 'FAIL'
+           WHEN NOT c.relrowsecurity THEN 'FAIL'
+           WHEN EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = et.table_name) THEN 'FAIL'
+           WHEN has_table_privilege('anon', c.oid, 'SELECT')
+             OR has_table_privilege('anon', c.oid, 'INSERT')
+             OR has_table_privilege('anon', c.oid, 'UPDATE')
+             OR has_table_privilege('anon', c.oid, 'DELETE')
+             OR has_table_privilege('authenticated', c.oid, 'SELECT')
+             OR has_table_privilege('authenticated', c.oid, 'INSERT')
+             OR has_table_privilege('authenticated', c.oid, 'UPDATE')
+             OR has_table_privilege('authenticated', c.oid, 'DELETE') THEN 'FAIL'
+           ELSE 'PASS'
+         END AS status,
+         'Default-deny RLS enabled, zero client policies, no anon/authenticated grants' AS detail
+    FROM expected_tables et
+    CROSS JOIN manual_present mp
+    LEFT JOIN pg_class c ON c.oid = to_regclass('public.' || et.table_name)
+),
+expected_fns(sig, auth_exec, anon_exec) AS (
+  VALUES
+    ('public.manual_upi_payment_guard()', false, false),
+    ('public.manual_upi_payment_audit_immutable()', false, false),
+    ('public.manual_upi_payment_settings_touch()', false, false),
+    ('public.get_my_manual_upi_payment_state(uuid)', true, false),
+    ('public.submit_manual_upi_payment(uuid, text, text, text)', true, false),
+    ('public.admin_set_manual_upi_qr(text, text)', true, false),
+    ('public.admin_list_manual_upi_payments()', true, false),
+    ('public.admin_review_manual_upi_payment(uuid, text, text, boolean)', true, false),
+    ('public.admin_get_manual_upi_payment_evidence(uuid)', true, false)
+),
+fn_checks AS (
+  SELECT '10_MANUAL_UPI_CHECK' AS section,
+         'function_security' AS check_group,
+         ef.sig AS object_name,
+         CASE
+           WHEN NOT mp.applied THEN 'PENDING'
+           WHEN p.oid IS NULL THEN 'FAIL'
+           WHEN NOT p.prosecdef THEN 'FAIL'
+           WHEN COALESCE(array_to_string(p.proconfig, ' '), '') NOT LIKE '%search_path=public%' THEN 'FAIL'
+           WHEN has_function_privilege('authenticated', p.oid, 'EXECUTE') IS DISTINCT FROM ef.auth_exec THEN 'FAIL'
+           WHEN has_function_privilege('anon', p.oid, 'EXECUTE') IS DISTINCT FROM ef.anon_exec THEN 'FAIL'
+           ELSE 'PASS'
+         END AS status,
+         'SECURITY DEFINER, search_path=public, least-privilege EXECUTE grants' AS detail
+    FROM expected_fns ef
+    CROSS JOIN manual_present mp
+    LEFT JOIN pg_proc p ON p.oid = to_regprocedure(ef.sig)
+),
+constraint_checks AS (
+  SELECT '10_MANUAL_UPI_CHECK' AS section,
+         'constraint_trigger' AS check_group,
+         chk.object_name,
+         CASE
+           WHEN NOT mp.applied THEN 'PENDING'
+           WHEN chk.ok THEN 'PASS'
+           ELSE 'FAIL'
+         END AS status,
+         chk.detail
+    FROM manual_present mp
+    CROSS JOIN LATERAL (VALUES
+      (
+        'manual_upi_payments.amount_paise = 9900',
+        EXISTS (
+          SELECT 1 FROM pg_constraint con
+           WHERE con.conrelid = to_regclass('public.manual_upi_payments')
+             AND con.contype = 'c'
+             AND pg_get_constraintdef(con.oid) ~* 'amount_paise\s*=\s*9900'
+        ),
+        'Fixed INR 99 (9900 paise) CHECK constraint'
+      ),
+      (
+        'manual_upi_payments_utr_unique',
+        EXISTS (
+          SELECT 1 FROM pg_constraint con
+           WHERE con.conrelid = to_regclass('public.manual_upi_payments')
+             AND con.conname = 'manual_upi_payments_utr_unique'
+             AND con.contype = 'u'
+        ),
+        'Unique UTR constraint'
+      ),
+      (
+        'manual_upi_payment_audit_immutable trigger',
+        EXISTS (
+          SELECT 1 FROM pg_trigger t
+           WHERE t.tgrelid = to_regclass('public.manual_upi_payment_audit')
+             AND t.tgname = 'manual_upi_payment_audit_immutable'
+             AND NOT t.tgisinternal
+             AND t.tgenabled <> 'D'
+        ),
+        'Immutable audit history trigger enabled'
+      )
+    ) AS chk(object_name, ok, detail)
+),
+bucket_checks AS (
+  SELECT '10_MANUAL_UPI_CHECK' AS section,
+         'private_storage' AS check_group,
+         b.bucket_id AS object_name,
+         CASE
+           WHEN NOT mp.applied THEN 'PENDING'
+           WHEN to_regclass('storage.buckets') IS NULL THEN 'WARN'
+           WHEN EXISTS (
+             SELECT 1 FROM storage.buckets sb
+              WHERE sb.id = b.bucket_id
+                AND sb.public = false
+                AND sb.file_size_limit = b.max_bytes
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM pg_policies p
+              WHERE p.schemaname = 'storage'
+                AND p.tablename = 'objects'
+                AND (COALESCE(p.qual, '') LIKE '%' || b.bucket_id || '%'
+                     OR COALESCE(p.with_check, '') LIKE '%' || b.bucket_id || '%')
+           ) THEN 'PASS'
+           ELSE 'FAIL'
+         END AS status,
+         format('Private bucket (public=false, limit=%s bytes) with zero browser storage policies', b.max_bytes) AS detail
+    FROM manual_present mp
+    CROSS JOIN (VALUES
+      ('manual-upi-qr', 2097152),
+      ('manual-upi-evidence', 5242880)
+    ) AS b(bucket_id, max_bytes)
+)
+SELECT * FROM table_checks
+UNION ALL SELECT * FROM fn_checks
+UNION ALL SELECT * FROM constraint_checks
+UNION ALL SELECT * FROM bucket_checks
+ORDER BY check_group, object_name;

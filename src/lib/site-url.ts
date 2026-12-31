@@ -10,7 +10,7 @@
  * `VITE_SITE_URL` can override the base (e.g. for a staging project) but it
  * must be an absolute https URL that is registered in Supabase.
  */
-export const PRODUCTION_SITE_URL = "https://yrnovatech.in";
+export const PRODUCTION_SITE_URL = "https://www.yrnovatech.in";
 
 function configuredSiteUrl(): string | null {
   let raw: string | undefined;

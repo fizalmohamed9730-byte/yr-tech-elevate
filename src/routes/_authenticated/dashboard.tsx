@@ -32,11 +32,13 @@ import { COMPANY } from "@/lib/company";
 import { fileToResizedDataUrl, AVATAR_MAX_DIM } from "@/lib/image";
 import { getInitials } from "@/lib/utils";
 import { CertificatePaymentPanel } from "@/components/certificate/CertificatePaymentPanel";
+import { ManualUpiPaymentPanel } from "@/components/certificate/ManualUpiPaymentPanel";
 import { resolveInternshipCertificateCohort } from "@/lib/certificate-cohort";
 import {
   CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED,
   CERTIFICATE_2027_PAYMENT_RELEASE_PAUSED_MESSAGE,
 } from "@/lib/certificate-payment-release";
+import { isManualUpiUiVisible } from "@/lib/manual-upi-release";
 import { CommunitySection } from "@/components/dashboard/CommunitySection";
 import { completeStudentRegistration } from "@/routes/-certificate-payments.serverfn";
 import { flushPendingRegistrationCompletion } from "@/lib/registration-completion";
@@ -377,6 +379,10 @@ export function Dashboard() {
     certificateCohort.ok &&
     certificateCohort.cohort === "2027" &&
     !CERTIFICATE_2027_PAYMENT_RELEASE_ENABLED;
+  const showManualUpiPayment =
+    certificateCohort.ok &&
+    certificateCohort.cohort === "2027" &&
+    isManualUpiUiVisible();
   const certificateEligibilityError = internship && !certificateCohort.ok
     ? certificateCohort.error
     : null;
@@ -1310,6 +1316,13 @@ export function Dashboard() {
                 />
               )}
 
+              {/* Temporary manual UPI QR workflow: isolated to server-verified
+                  2027 cohort students. 2026 and all other cohorts never mount
+                  this component or call any manual UPI API. */}
+              {showManualUpiPayment && (
+                <ManualUpiPaymentPanel internshipId={internship.id} />
+              )}
+
               {/* Transition safeguard: while the verified payment release is
                   disabled, 2027 students see a neutral paused notice instead of
                   the payment panel. No payment/eligibility RPC or checkout is
@@ -1317,7 +1330,7 @@ export function Dashboard() {
               {certificatePaymentPaused && (
                 <div
                   role="status"
-                  className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm"
+                  className={showManualUpiPayment ? "hidden" : "p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm"}
                 >
                   <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
                     <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />

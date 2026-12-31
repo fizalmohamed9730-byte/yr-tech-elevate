@@ -65,13 +65,13 @@ BEGIN
       v_internships, v_entitlements, v_missing;
   END IF;
 
-  -- Pre-2027 registrations must all be legacy free snapshots.
+  -- Pre-2027 internship registrations must all be legacy free snapshots.
+  -- The authoritative timestamp is internships.created_at, not profiles.created_at.
   IF EXISTS (
     SELECT 1
       FROM public.internships i
-      JOIN public.profiles p ON p.id = i.student_id
       JOIN public.certificate_entitlements e ON e.internship_id = i.id
-     WHERE (p.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
+     WHERE (i.created_at AT TIME ZONE 'Asia/Kolkata') < TIMESTAMP '2027-01-01 00:00:00'
        AND NOT (e.cohort = 'legacy'
                 AND e.status = 'settled'
                 AND e.settlement_source = 'legacy_free'
