@@ -32,6 +32,13 @@ dist-ssr
 *.sw?
 
 .vercel
-.env*
+
+# Local environment files (keep examples tracked with placeholders only)
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+yr.env
 
 supabase/.temp/
